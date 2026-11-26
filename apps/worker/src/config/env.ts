@@ -19,12 +19,40 @@ export function validateWorkerCoreEnv(
   return missingCoreVars;
 }
 
-// In production, strictly require core environment variables (without printing secret values)
+export const MIN_WORKER_SECRET_LENGTH = 32;
+
+export const KNOWN_WORKER_EXAMPLE_ENCRYPTION_KEYS = [
+  '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+] as const;
+
+export function validateWorkerProductionSecrets(
+  envMap: Record<string, string | undefined> = process.env,
+): string[] {
+  const issues: string[] = [];
+  const encryptionKey = envMap.ENCRYPTION_KEY;
+  if (!encryptionKey) {
+    issues.push('ENCRYPTION_KEY (missing in production)');
+  } else if ((KNOWN_WORKER_EXAMPLE_ENCRYPTION_KEYS as readonly string[]).includes(encryptionKey)) {
+    issues.push('ENCRYPTION_KEY (uses known example value from .env.example)');
+  } else if (encryptionKey.length < MIN_WORKER_SECRET_LENGTH) {
+    issues.push(`ENCRYPTION_KEY (must be at least ${MIN_WORKER_SECRET_LENGTH} characters)`);
+  }
+  return issues;
+}
+
+// In production, strictly require core environment variables and non-example encryption key (without printing values)
 if (process.env.NODE_ENV === 'production') {
   const missing = validateWorkerCoreEnv(process.env);
   if (missing.length > 0) {
     throw new Error(
       `Missing required core environment variable(s) in worker: ${missing.join(', ')}. Worker cannot start in production without these variables.`,
+    );
+  }
+
+  const secretIssues = validateWorkerProductionSecrets(process.env);
+  if (secretIssues.length > 0) {
+    throw new Error(
+      `Unsafe production secret configuration in worker for: ${secretIssues.join('; ')}. Worker cannot start in production.`,
     );
   }
 }

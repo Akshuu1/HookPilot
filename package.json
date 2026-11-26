@@ -24,9 +24,16 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "prepare": "node -e \"if (!process.env.CI && !process.env.VERCEL && process.env.NODE_ENV !== 'production') { try { (await import('child_process')).execSync('husky', { stdio: 'ignore' }); } catch {} }\""
+    "prepare": "node -e \"if (!process.env.CI && !process.env.VERCEL && process.env.NODE_ENV !== 'production') { try { (await import('child_process')).execSync('husky', { stdio: 'ignore' }); } catch {} }\"",
+    "test:api": "vitest run --config tests/vitest.config.ts tests/api",
+    "test:e2e": "playwright test --config tests/playwright.config.ts",
+    "test:load": "k6 run tests/load/smoke.js",
+    "test:live": "npm run test:api && npm run test:e2e",
+    "test:smoke": "vitest run --config tests/vitest.config.ts tests/smoke.test.ts",
+    "report:generate": "node scripts/generate-report.cjs"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
     "@eslint/js": "^9.20.0",
     "@playwright/test": "^1.64.1",
     "@types/node": "^22.13.1",

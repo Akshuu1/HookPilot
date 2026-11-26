@@ -17,12 +17,12 @@ dotenv.config();
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/hookpilot';
 
 export async function seed(): Promise<void> {
-  console.log(`\n🌱 Connecting to MongoDB at ${MONGODB_URI}...`);
+  console.log('\n🌱 Connecting to MongoDB...');
   await mongoose.connect(MONGODB_URI);
 
-  console.log('🧹 Preparing demo user and workspace...');
+  console.log('🧹 Preparing demo user and read-only, rate-limited demo workspace...');
 
-  // 1. Upsert Demo User
+  // 1. Upsert Demo-Only User
   const demoEmail = 'demo@hookpilot.dev';
   const passwordHash = await bcrypt.hash('Password123!', 10);
 
@@ -30,34 +30,33 @@ export async function seed(): Promise<void> {
   if (!demoUser) {
     demoUser = await UserModel.create({
       email: demoEmail,
-      name: 'Demo Explorer',
+      name: 'Demo Explorer (Read-Only)',
       passwordHash,
     });
   } else {
     demoUser.passwordHash = passwordHash;
-    demoUser.name = 'Demo Explorer';
+    demoUser.name = 'Demo Explorer (Read-Only)';
     await demoUser.save();
   }
 
   // 2. Upsert Demo Workspace
-  let demoWorkspace = await WorkspaceModel.findOne({ slug: 'demo' });
+  let demoWorkspace = await WorkspaceModel.findOne({ name: 'HookPilot Demo' });
   if (!demoWorkspace) {
     demoWorkspace = await WorkspaceModel.create({
       name: 'HookPilot Demo',
-      slug: 'demo',
       ownerId: demoUser._id,
       retentionDays: 30,
     });
   }
 
-  // 3. Upsert Membership
+  // 3. Upsert Membership as read-only 'viewer' so public demo credentials cannot mutate or delete resources
   await MembershipModel.findOneAndUpdate(
     { userId: demoUser._id, workspaceId: demoWorkspace._id },
-    { role: 'owner' },
+    { role: 'viewer' },
     { upsert: true, new: true },
   );
 
-  // 4. Upsert Sample Endpoints
+  // 4. Upsert Sample Endpoints (rate-limited at 30 req/min for public demo safety)
   const endpointsData = [
     {
       name: 'Stripe Payments',
@@ -74,7 +73,7 @@ export async function seed(): Promise<void> {
         baseDelayMs: 1000,
         maxDelayMs: 60000,
       },
-      rateLimitPerMin: 60000,
+      rateLimitPerMin: 30,
       isActive: true,
       mode: 'forward' as const,
     },
@@ -93,7 +92,7 @@ export async function seed(): Promise<void> {
         baseDelayMs: 2000,
         maxDelayMs: 30000,
       },
-      rateLimitPerMin: 30000,
+      rateLimitPerMin: 30,
       isActive: true,
       mode: 'forward' as const,
     },
@@ -112,7 +111,7 @@ export async function seed(): Promise<void> {
         baseDelayMs: 1500,
         maxDelayMs: 45000,
       },
-      rateLimitPerMin: 10000,
+      rateLimitPerMin: 30,
       isActive: true,
       mode: 'forward' as const,
     },
@@ -470,12 +469,12 @@ export async function seed(): Promise<void> {
   console.log('\n======================================================');
   console.log('🎉 HookPilot Demo Workspace Provisioned Successfully!');
   console.log('======================================================');
-  console.log('🔑 Demo User Login:');
+  console.log('🔑 Demo-Only User Login (Read-Only Viewer Role):');
   console.log(`   Email:    demo@hookpilot.dev`);
   console.log(`   Password: Password123!`);
-  console.log('\n🏢 Demo Workspace:');
+  console.log('\n🏢 Demo Workspace (Read-Only + 30 req/min Rate-Limited Endpoints):');
   console.log(`   Name:     HookPilot Demo`);
-  console.log(`   Slug:     demo`);
+  console.log(`   Role:     viewer (read-only)`);
   console.log('\n📡 Sample Endpoints Ready for Testing:');
   console.log(`   1. Stripe Payments:   /in/stripe-payments`);
   console.log(`   2. Shopify Orders:    /in/shopify-orders`);

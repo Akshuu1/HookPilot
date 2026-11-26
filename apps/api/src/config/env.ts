@@ -27,12 +27,60 @@ export function validateCoreEnv(
   return missingCoreVars;
 }
 
-// In production, strictly require core environment variables (without printing secret values)
+export const MIN_SECRET_LENGTH = 32;
+
+export const KNOWN_EXAMPLE_SECRETS = {
+  JWT_ACCESS_SECRET: ['hookpilot-dev-jwt-access-secret-32-chars-min!'],
+  JWT_REFRESH_SECRET: ['hookpilot-dev-jwt-refresh-secret-32-chars-min!'],
+  COOKIE_SECRET: ['hookpilot-dev-cookie-secret-key-32-chars!'],
+  ENCRYPTION_KEY: ['0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'],
+} as const;
+
+export function validateProductionSecrets(
+  envMap: Record<string, string | undefined> = process.env,
+): string[] {
+  const issues: string[] = [];
+
+  const resolved: Record<keyof typeof KNOWN_EXAMPLE_SECRETS, string | undefined> = {
+    JWT_ACCESS_SECRET: envMap.JWT_ACCESS_SECRET || envMap.JWT_SECRET,
+    JWT_REFRESH_SECRET: envMap.JWT_REFRESH_SECRET,
+    COOKIE_SECRET: envMap.COOKIE_SECRET,
+    ENCRYPTION_KEY: envMap.ENCRYPTION_KEY,
+  };
+
+  for (const [key, examples] of Object.entries(KNOWN_EXAMPLE_SECRETS) as Array<
+    [keyof typeof KNOWN_EXAMPLE_SECRETS, readonly string[]]
+  >) {
+    const value = resolved[key];
+    if (!value) {
+      issues.push(`${key} (missing in production)`);
+      continue;
+    }
+    if ((examples as readonly string[]).includes(value)) {
+      issues.push(`${key} (uses known example value from .env.example)`);
+      continue;
+    }
+    if (value.length < MIN_SECRET_LENGTH) {
+      issues.push(`${key} (must be at least ${MIN_SECRET_LENGTH} characters)`);
+    }
+  }
+
+  return issues;
+}
+
+// In production, strictly require core environment variables and strong non-example secrets (without printing values)
 if (process.env.NODE_ENV === 'production') {
   const missing = validateCoreEnv(process.env);
   if (missing.length > 0) {
     throw new Error(
       `Missing required core environment variable(s): ${missing.join(', ')}. Server cannot start in production without these variables.`,
+    );
+  }
+
+  const secretIssues = validateProductionSecrets(process.env);
+  if (secretIssues.length > 0) {
+    throw new Error(
+      `Unsafe production secret configuration for: ${secretIssues.join('; ')}. Refusing to start in production.`,
     );
   }
 }

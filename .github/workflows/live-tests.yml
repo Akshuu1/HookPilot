@@ -1,0 +1,64 @@
+name: Live & Integration Test Suite
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 2 * * *' # Nightly at 02:00 UTC
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Warm up server and run Smoke tests
+        env:
+          TARGET: ${{ secrets.TEST_TARGET || 'local' }}
+          API_URL: ${{ secrets.API_URL || 'http://localhost:4000' }}
+          WEB_URL: ${{ secrets.WEB_URL || 'http://localhost:5173' }}
+          TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+        run: npm run test:smoke
+
+      - name: Run Full API Test Suite
+        env:
+          TARGET: ${{ secrets.TEST_TARGET || 'local' }}
+          API_URL: ${{ secrets.API_URL || 'http://localhost:4000' }}
+          WEB_URL: ${{ secrets.WEB_URL || 'http://localhost:5173' }}
+          TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+        run: npm run test:api
+
+      - name: Run Full E2E Test Suite
+        env:
+          TARGET: ${{ secrets.TEST_TARGET || 'local' }}
+          API_URL: ${{ secrets.API_URL || 'http://localhost:4000' }}
+          WEB_URL: ${{ secrets.WEB_URL || 'http://localhost:5173' }}
+          TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+        run: npm run test:e2e
+
+      - name: Upload Test Report & Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hookpilot-test-results
+          path: |
+            TEST_REPORT.md
+            test-summary.json
+            test-results/playwright-report

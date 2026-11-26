@@ -1,0 +1,11 @@
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  test: {
+    globals: true,
+    environment: 'node',
+    testTimeout: 60000,
+    hookTimeout: 60000,
+    include: ['tests/api/**/*.test.ts', 'tests/smoke.test.ts', 'tests/tunnel/**/*.test.ts'],
+  },
+});

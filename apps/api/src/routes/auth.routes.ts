@@ -4,13 +4,14 @@ import { oauthController } from '../controllers/oauth.controller.js';
 import { authMiddleware } from '../middlewares/auth.middleware.js';
 import { apiKeyAuth } from '../middlewares/api-key-auth.middleware.js';
 import { authRateLimiter } from '../middlewares/rate-limiter.js';
+import { requireAllowedOrigin } from '../config/cors.js';
 
 export const authRouter = Router();
 
 authRouter.post('/register', authRateLimiter, authController.register);
 authRouter.post('/login', authRateLimiter, authController.login);
-authRouter.post('/refresh', authController.refresh);
-authRouter.post('/logout', authController.logout);
+authRouter.post('/refresh', requireAllowedOrigin, authController.refresh);
+authRouter.post('/logout', requireAllowedOrigin, authController.logout);
 authRouter.get('/me', authMiddleware, authController.getMe);
 authRouter.get('/providers', oauthController.getProviders);
 

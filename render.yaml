@@ -1,13 +1,14 @@
 services:
   # ----------------------------------------------------
   # 1. HookPilot API & Ingestion Service
+  # Free plan sleeps after 15 min of inactivity (~60s cold start on first request).
   # ----------------------------------------------------
   - type: web
     name: hookpilot-api
     runtime: docker
     dockerfilePath: ./apps/api/Dockerfile
     dockerContext: .
-    plan: starter
+    plan: free
     healthCheckPath: /health
     envVars:
       - key: PORT
@@ -24,7 +25,13 @@ services:
           name: hookpilot-redis
           property: connectionString
       - key: CORS_ORIGIN
-        value: https://hookpilot.vercel.app,http://localhost:5173
+        value: https://hook-pilot-inky.vercel.app
+      - key: API_PUBLIC_URL
+        value: https://hookpilot-api-bfj0.onrender.com
+      - key: FRONTEND_URL
+        value: https://hook-pilot-inky.vercel.app
+      - key: DASHBOARD_URL
+        value: https://hook-pilot-inky.vercel.app
       - key: COOKIE_SAME_SITE
         value: none
       - key: JWT_ACCESS_SECRET
@@ -38,6 +45,7 @@ services:
 
   # ----------------------------------------------------
   # 2. HookPilot Delivery Worker
+  # Render background workers do not have a free tier; minimum plan is starter.
   # ----------------------------------------------------
   - type: worker
     name: hookpilot-worker
@@ -63,12 +71,12 @@ services:
           name: hookpilot-api
           envVarKey: ENCRYPTION_KEY
       - key: WORKER_CONCURRENCY
-        value: 20
+        value: 10
 
   # ----------------------------------------------------
   # 3. HookPilot Redis (Queue & Pub/Sub)
   # ----------------------------------------------------
   - type: redis
     name: hookpilot-redis
-    plan: starter
+    plan: free
     ipAllowList: []

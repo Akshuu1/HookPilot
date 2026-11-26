@@ -144,6 +144,7 @@ describe('Auth Integration Tests', () => {
 
     const refreshRes = await request(app)
       .post('/auth/refresh')
+      .set('Origin', 'http://localhost:5173')
       .set('Cookie', [`refreshToken=${firstRefreshToken}`]);
 
     expect(refreshRes.status).toBe(200);
@@ -166,6 +167,7 @@ describe('Auth Integration Tests', () => {
     // Step 1: Normal refresh -> rotates R1 to R2
     const refreshRes1 = await request(app)
       .post('/auth/refresh')
+      .set('Origin', 'http://localhost:5173')
       .set('Cookie', [`refreshToken=${tokenR1}`]);
 
     expect(refreshRes1.status).toBe(200);
@@ -175,6 +177,7 @@ describe('Auth Integration Tests', () => {
     // Step 2: Attacker replays old revoked token R1
     const reuseAttackRes = await request(app)
       .post('/auth/refresh')
+      .set('Origin', 'http://localhost:5173')
       .set('Cookie', [`refreshToken=${tokenR1}`]);
 
     expect(reuseAttackRes.status).toBe(401);
@@ -183,6 +186,7 @@ describe('Auth Integration Tests', () => {
     // Step 3: Legitimate user tries to use token R2 - it must now ALSO be rejected!
     const legitUserRes = await request(app)
       .post('/auth/refresh')
+      .set('Origin', 'http://localhost:5173')
       .set('Cookie', [`refreshToken=${tokenR2}`]);
 
     expect(legitUserRes.status).toBe(401);
@@ -199,6 +203,7 @@ describe('Auth Integration Tests', () => {
 
     const logoutRes = await request(app)
       .post('/auth/logout')
+      .set('Origin', 'http://localhost:5173')
       .set('Cookie', [`refreshToken=${token}`]);
 
     expect(logoutRes.status).toBe(200);
@@ -206,6 +211,7 @@ describe('Auth Integration Tests', () => {
     // Refreshing after logout fails
     const refreshRes = await request(app)
       .post('/auth/refresh')
+      .set('Origin', 'http://localhost:5173')
       .set('Cookie', [`refreshToken=${token}`]);
 
     expect(refreshRes.status).toBe(401);
