@@ -5,6 +5,7 @@ import type { IDestination } from '../models/Destination.js';
 import { decryptSecret } from '../utils/crypto.js';
 import { getRedisClient } from '../config/redis.js';
 import { logger } from '../config/logger.js';
+import { outbound } from '../utils/outbound-request.js';
 
 export type DeliveryClassification = 'success' | 'retryable' | 'permanent';
 
@@ -137,8 +138,7 @@ export async function performDelivery(
   const startTime = Date.now();
 
   try {
-    const response = await fetch(endpoint.destinationUrl, {
-      method: 'POST',
+    const response = await outbound.post(endpoint.destinationUrl, {
       headers: requestHeaders,
       body: event.rawBody,
       signal: controller.signal,
@@ -380,8 +380,7 @@ export async function performDestinationDelivery(
   const startTime = Date.now();
 
   try {
-    const response = await fetch(destination.url, {
-      method: 'POST',
+    const response = await outbound.post(destination.url, {
       headers: safeHeaders,
       body: event.rawBody,
       signal: controller.signal,

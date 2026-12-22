@@ -19,6 +19,7 @@ import * as queueConfig from '../config/queue.js';
 import * as redisConfig from '../config/redis.js';
 import * as workerRedisConfig from '../../../worker/src/config/redis.js';
 import * as cryptoUtils from '../utils/crypto.js';
+import { outbound } from '../../../worker/src/utils/outbound-request.js';
 
 describe('Phase 14: Fan-out Backend Comprehensive Tests', () => {
   const mockQueueAdd = vi.fn().mockResolvedValue({ id: 'mock-job-1' });
@@ -195,8 +196,8 @@ describe('Phase 14: Fan-out Backend Comprehensive Tests', () => {
       vi.spyOn(EndpointModel, 'findById').mockResolvedValue(mockEndpoint as any);
       vi.spyOn(DeliveryAttemptModel, 'create').mockResolvedValue({} as any);
 
-      // Mock fetch: reject for failing destination, resolve 200 for healthy
-      global.fetch = vi.fn().mockImplementation(async (url: string) => {
+      // Mock outbound HTTP: reject for failing destination, resolve 200 for healthy
+      vi.spyOn(outbound, 'post').mockImplementation((async (url: string) => {
         if (url.includes('failing')) {
           return {
             ok: false,
@@ -211,7 +212,7 @@ describe('Phase 14: Fan-out Backend Comprehensive Tests', () => {
           text: async () => 'OK',
           headers: new Map(),
         };
-      }) as any;
+      }) as any);
 
       const mockCircuitBreaker = {
         canExecute: vi.fn().mockResolvedValue({ allowed: true }),

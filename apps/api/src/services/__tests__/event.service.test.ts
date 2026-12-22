@@ -8,6 +8,7 @@ import type { IEvent } from '../../models/Event.js';
 import type { IAuditLog } from '../../models/AuditLog.js';
 import { DeliveryModel } from '../../models/Delivery.js';
 import * as queueConfig from '../../config/queue.js';
+import { DeliveryModel } from '../../models/Delivery.js';
 
 describe('EventService Unit Tests', () => {
   let mockEventRepo: Partial<EventRepository>;
@@ -115,6 +116,8 @@ describe('EventService Unit Tests', () => {
         replayCount: 1,
       } as unknown as IEvent);
     });
+
+    vi.spyOn(DeliveryModel, 'find').mockResolvedValue([]);
 
     const result = await service.bulkReplay({ workspaceId }, userId);
 

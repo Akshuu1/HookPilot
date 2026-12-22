@@ -103,21 +103,12 @@ export class MongoEventRepository implements EventRepository {
             idempotencyKey: data.idempotencyKey,
           });
         }
-        if (!existing && data.rawBody) {
-          existing = await EventModel.findOne({
-            endpointId: new Types.ObjectId(data.endpointId),
-            rawBody: data.rawBody,
-          }).sort({ receivedAt: -1 });
-        }
-        if (!existing) {
-          existing = await EventModel.findOne({
-            endpointId: new Types.ObjectId(data.endpointId),
-          }).sort({ receivedAt: -1 });
-        }
-
         if (existing) {
-          const reason = data.idempotencyKey ? 'idempotency-key' : 'window';
-          const updated = await this.recordDuplicate(existing._id, reason, data.sourceIp);
+          const updated = await this.recordDuplicate(
+            existing._id,
+            'idempotency-key',
+            data.sourceIp,
+          );
           return { event: updated || existing, isDuplicate: true };
         }
       }
@@ -275,7 +266,7 @@ export class MongoEventRepository implements EventRepository {
     if (filter.status) {
       conditions.push({ status: filter.status });
     } else {
-      conditions.push({ status: { $in: ['failed', 'dead'] } });
+      conditions.push({ status: { $in: ['failed', 'dead', 'partial'] } });
     }
 
     if (filter.from || filter.to) {

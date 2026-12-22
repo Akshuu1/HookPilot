@@ -42,6 +42,8 @@ services:
         generateValue: true
       - key: ENCRYPTION_KEY
         generateValue: true
+      - key: METRICS_TOKEN
+        generateValue: true
 
   # ----------------------------------------------------
   # 2. HookPilot Delivery Worker
