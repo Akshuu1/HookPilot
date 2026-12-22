@@ -49,8 +49,7 @@ const deliveryAttemptSchema = new Schema<IDeliveryAttempt>(
       min: 0,
     },
     requestHeaders: {
-      type: Map,
-      of: String,
+      type: Schema.Types.Mixed,
       default: {},
     },
     responseStatus: {
