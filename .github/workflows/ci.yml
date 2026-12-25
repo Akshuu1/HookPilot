@@ -127,6 +127,13 @@ jobs:
             ${{ env.IMAGE_PREFIX }}/api:latest
             ${{ env.IMAGE_PREFIX }}/api:${{ github.sha }}
 
+      - name: Build Combined API + Worker Image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: apps/api/Dockerfile.combined
+          push: false
+
       - name: Build & Push Worker Image
         uses: docker/build-push-action@v5
         with:

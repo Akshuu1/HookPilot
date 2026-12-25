@@ -54,7 +54,7 @@ flowchart TD
 * **Distributed Circuit Breaking**: Rolling-window failure tracking in Redis opens after consecutive downstream 5xx/timeout errors to avoid hammering degraded receivers.
 * **Localhost Developer CLI Tunnel**: Bidirectional Socket.IO tunnel (`hookpilot listen 3000 --endpoint <slug>`) forwards webhooks to local development servers without opening firewall ports.
 * **SSRF Defense & Strict Origin Checks**: Pre-flight DNS resolution blocks loopback, private RFC 1918, and cloud metadata (`169.254.169.254`) ranges with pinned IP agents; cookie auth routes strictly require allowlisted `Origin` headers.
-* **Observability**: Prometheus metrics (`/metrics`), p50/p95/p99 latency tracking, and provisioned Grafana dashboards (`infra/grafana/`).
+* **Observability**: Prometheus metrics (`/metrics`, bearer-token protected in production), p50/p95/p99 latency tracking, and provisioned Grafana dashboards (`infra/grafana/`).
 
 ---
 
@@ -163,7 +163,7 @@ All numbers below are from a **local laptop benchmark** executed with **k6 v2.3.
 
 * **At-least-once delivery**: Crashes between HTTP dispatch and database persistence, worker restarts, or reconciler sweeps can deliver the same webhook more than once. Destination receivers should be idempotent.
 * **No ordering guarantee**: Concurrent BullMQ workers, jittered backoff retries, and per-destination circuit breakers mean webhooks are not guaranteed to arrive in strict chronological order.
-* **Free-tier hosting sleeps**: The public demo (`https://hook-pilot-inky.vercel.app` / `https://hookpilot-api-bfj0.onrender.com`) runs on free-tier hosting that sleeps when idle; cold starts take roughly 1 minute, and free-tier memory/connection limits constrain sustained bursts.
+* **Free-tier hosting sleeps**: The public demo (`https://hook-pilot-inky.vercel.app` / `https://hookpilot-api-bfj0.onrender.com`) runs the API and delivery worker in one free-tier service that sleeps when idle, pausing retries until the next request; cold starts take roughly 1 minute, and free-tier memory/connection limits constrain sustained bursts.
 * **Local benchmarks only**: The k6 throughput and latency numbers above were measured locally on an Apple M3 laptop over loopback and do not represent hosted multi-tenant or cross-region production performance.
 * **Payload cap**: Inbound request bodies are capped at 1 MB (`HTTP 413` above limit).
 
@@ -181,6 +181,7 @@ Core variables are required in production (`NODE_ENV=production`); startup also 
 | `JWT_REFRESH_SECRET` | **Required** (Prod) | API | Secret for signing refresh tokens ($\ge$ 32 chars, non-example in prod) |
 | `COOKIE_SECRET` | **Required** (Prod) | API | Secret for signing cookies ($\ge$ 32 chars, non-example in prod) |
 | `ENCRYPTION_KEY` | **Required** (Prod) | API & Worker | 32-byte hex key (64 hex chars, non-example in prod) for AES-256-GCM encryption |
+| `METRICS_TOKEN` | Optional | API | Bearer token for `GET /metrics`. Without it, `/metrics` returns 404 in production |
 | `PORT` | Optional (Default: `4000`) | API | Listening port for the API server |
 | `NODE_ENV` | Optional (Default: `development`) | API & Worker | Environment mode: `production`, `development`, or `test` |
 | `LOG_LEVEL` | Optional (Default: `info`) | API & Worker | Pino log level (`trace`, `debug`, `info`, `warn`, `error`, `fatal`, `silent`) |
