@@ -1,12 +1,13 @@
 services:
   # ----------------------------------------------------
-  # 1. HookPilot API & Ingestion Service
+  # 1. HookPilot API, Ingestion & Delivery Worker (one container)
+  # The worker runs inside this service, so no paid background worker is needed.
   # Free plan sleeps after 15 min of inactivity (~60s cold start on first request).
   # ----------------------------------------------------
   - type: web
     name: hookpilot-api
     runtime: docker
-    dockerfilePath: ./apps/api/Dockerfile
+    dockerfilePath: ./apps/api/Dockerfile.combined
     dockerContext: .
     plan: free
     healthCheckPath: /health
@@ -44,39 +45,11 @@ services:
         generateValue: true
       - key: METRICS_TOKEN
         generateValue: true
-
-  # ----------------------------------------------------
-  # 2. HookPilot Delivery Worker
-  # Render background workers do not have a free tier; minimum plan is starter.
-  # ----------------------------------------------------
-  - type: worker
-    name: hookpilot-worker
-    runtime: docker
-    dockerfilePath: ./apps/worker/Dockerfile
-    dockerContext: .
-    plan: starter
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: LOG_LEVEL
-        value: info
-      - key: MONGODB_URI
-        sync: false
-      - key: REDIS_URL
-        fromService:
-          type: redis
-          name: hookpilot-redis
-          property: connectionString
-      - key: ENCRYPTION_KEY
-        fromService:
-          type: web
-          name: hookpilot-api
-          envVarKey: ENCRYPTION_KEY
       - key: WORKER_CONCURRENCY
-        value: 10
+        value: 5
 
   # ----------------------------------------------------
-  # 3. HookPilot Redis (Queue & Pub/Sub)
+  # 2. HookPilot Redis (Queue & Pub/Sub)
   # ----------------------------------------------------
   - type: redis
     name: hookpilot-redis
