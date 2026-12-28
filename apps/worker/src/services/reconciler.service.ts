@@ -8,6 +8,8 @@ export class ReconcilerService {
 
     const orphanedDeliveries = await DeliveryModel.find({
       status: 'pending',
+      // Capture-only deliveries have no scheduled attempt and must never be sent
+      nextAttemptAt: { $ne: null },
       createdAt: { $lte: twoMinutesAgo },
     });
 

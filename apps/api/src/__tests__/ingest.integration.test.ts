@@ -261,10 +261,10 @@ describe('Ingest Route Integration Tests (POST|PUT|PATCH /in/:slug)', () => {
     const saved = await EventModel.findById(res.body.eventId);
     expect(saved).not.toBeNull();
     const headers = saved!.headers;
-    expect(headers.get('authorization')).toBe('[REDACTED]');
-    expect(headers.get('cookie')).toBe('[REDACTED]');
-    expect(headers.get('x-api-key')).toBe('[REDACTED]');
-    expect(headers.get('x-custom-header')).toBe('custom-value');
+    expect(headers['authorization']).toBe('[REDACTED]');
+    expect(headers['cookie']).toBe('[REDACTED]');
+    expect(headers['x-api-key']).toBe('[REDACTED]');
+    expect(headers['x-custom-header']).toBe('custom-value');
   });
 
   it('does not enqueue a delivery job when endpoint is in capture-only mode', async () => {

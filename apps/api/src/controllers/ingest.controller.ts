@@ -14,6 +14,10 @@ export class IngestController {
     const startTime = process.hrtime();
     const slug = String(req.params.slug);
 
+    // Never label metrics with the slug: it is the secret part of the ingest URL,
+    // and unknown slugs would create unlimited series.
+    let endpointLabel = 'unknown';
+
     try {
       const rawBody = req.rawBody || '';
       const rawBodyBuffer = req.rawBodyBuffer || Buffer.from(rawBody, 'utf8');
@@ -21,9 +25,11 @@ export class IngestController {
       // Pre-resolve endpoint to apply rate limiting
       const endpoint = await this.service.resolveEndpoint(slug);
 
+      endpointLabel = String(endpoint.id);
+
       const isAllowed = await checkEndpointRateLimit(endpoint.id, endpoint.rateLimitPerMin, res);
       if (!isAllowed) {
-        ingestRequestsTotal.inc({ endpoint: slug, status: '429' });
+        ingestRequestsTotal.inc({ endpoint: endpointLabel, status: '429' });
         return;
       }
 
@@ -46,8 +52,8 @@ export class IngestController {
 
       const [seconds, nanoseconds] = process.hrtime(startTime);
       const duration = seconds + nanoseconds / 1e9;
-      ingestRequestsTotal.inc({ endpoint: slug, status: '202' });
-      ingestDurationSeconds.observe({ endpoint: slug }, duration);
+      ingestRequestsTotal.inc({ endpoint: endpointLabel, status: '202' });
+      ingestDurationSeconds.observe({ endpoint: endpointLabel }, duration);
 
       logger.info(
         {
@@ -76,8 +82,8 @@ export class IngestController {
       const [seconds, nanoseconds] = process.hrtime(startTime);
       const duration = seconds + nanoseconds / 1e9;
       const status = (err as { statusCode?: number })?.statusCode || 500;
-      ingestRequestsTotal.inc({ endpoint: slug || 'unknown', status: status.toString() });
-      ingestDurationSeconds.observe({ endpoint: slug || 'unknown' }, duration);
+      ingestRequestsTotal.inc({ endpoint: endpointLabel, status: status.toString() });
+      ingestDurationSeconds.observe({ endpoint: endpointLabel }, duration);
 
       next(err);
     }

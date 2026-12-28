@@ -2,7 +2,7 @@ import type { Job } from 'bullmq';
 import { Types } from 'mongoose';
 import { computeBackoff, validateDestinationUrl, type EventPubSubMessage } from '@hookpilot/shared';
 import { EventModel, type IEvent } from '../models/Event.js';
-import { EndpointModel } from '../models/Endpoint.js';
+import { EndpointModel, type IEndpoint } from '../models/Endpoint.js';
 import { DeliveryModel, type IDelivery } from '../models/Delivery.js';
 import { DestinationModel } from '../models/Destination.js';
 import { DeliveryAttemptModel } from '../models/DeliveryAttempt.js';
@@ -109,6 +109,34 @@ export class DeliveryProcessor {
 
     logger.error({ jobData: job.data }, 'Neither deliveryId nor eventId provided in job');
     return { status: 'invalid_job_data', id: '' };
+  }
+
+  /**
+   * Sends the event to a connected CLI tunnel instead of the network. Only the first
+   * matching delivery of an event is tunnelled, so the CLI receives each event once
+   * and other destinations are still delivered normally.
+   */
+  private async tryTunnel(
+    delivery: IDelivery,
+    event: IEvent,
+    endpoint: IEndpoint,
+    attemptNumber: number,
+  ) {
+    try {
+      const redis = getRedisClient();
+      if (redis.status !== 'ready') return null;
+      if (!(await redis.get(`tunnel:endpoint:${endpoint._id.toString()}`))) return null;
+    } catch {
+      return null;
+    }
+
+    const primary = await DeliveryModel.findOne({
+      eventId: delivery.eventId,
+      status: { $ne: 'filtered' },
+    }).sort({ _id: 1 });
+    if (!primary || primary._id.toString() !== delivery._id.toString()) return null;
+
+    return performTunnelDelivery(event, endpoint, attemptNumber);
   }
 
   private async processDelivery(
@@ -254,12 +282,10 @@ export class DeliveryProcessor {
 
     // 5. Perform delivery with destination-specific headers & secret
     const attemptNumber = delivery.attemptCount + 1;
-    const deliveryResult = await performDestinationDelivery(
-      event,
-      destination,
-      endpoint,
-      attemptNumber,
-    );
+    const tunnelResult = await this.tryTunnel(delivery, event, endpoint, attemptNumber);
+    const deliveryResult =
+      tunnelResult ??
+      (await performDestinationDelivery(event, destination, endpoint, attemptNumber));
     const classification = classifyResponse(deliveryResult.status);
 
     // 6. Record attempt
@@ -286,7 +312,8 @@ export class DeliveryProcessor {
         'Destination delivery successful',
       );
 
-      await this.cb.recordSuccess(destination._id.toString());
+      // A tunnel response says nothing about the destination's health
+      if (!tunnelResult) await this.cb.recordSuccess(destination._id.toString());
       delivery.status = 'delivered';
       delivery.nextAttemptAt = null;
       delivery.lastError = null;
@@ -303,7 +330,7 @@ export class DeliveryProcessor {
         'Permanent failure: marking delivery dead letter',
       );
 
-      await this.cb.recordFailure(destination._id.toString());
+      if (!tunnelResult) await this.cb.recordFailure(destination._id.toString());
       delivery.status = 'dead';
       delivery.nextAttemptAt = null;
       delivery.lastError = deliveryResult.error || null;
@@ -315,7 +342,7 @@ export class DeliveryProcessor {
     }
 
     // Classification is 'retryable'
-    await this.cb.recordFailure(destination._id.toString());
+    if (!tunnelResult) await this.cb.recordFailure(destination._id.toString());
     const retryPolicy = destination.retryPolicy ||
       endpoint.retryPolicy || {
         maxAttempts: 8,

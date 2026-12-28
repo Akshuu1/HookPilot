@@ -24,7 +24,7 @@ import { getRedisClient } from '../config/redis.js';
 import { AppError } from '../middlewares/error-handler.js';
 import type { IEvent } from '../models/Event.js';
 import type { IDeliveryAttempt } from '../models/DeliveryAttempt.js';
-import { DeliveryModel } from '../models/Delivery.js';
+import { DeliveryModel, type IDelivery } from '../models/Delivery.js';
 import { deliveryService } from './delivery.service.js';
 import { recomputeEventStatus } from './delivery-status.service.js';
 
@@ -157,34 +157,7 @@ export class EventService {
           ? allDeliveries.filter((d) => d.status !== 'filtered')
           : allDeliveries.filter((d) => d.status === 'failed' || d.status === 'dead');
 
-      const replayedDeliveryIds: string[] = [];
-      const queue = getDeliveryQueue();
-
-      for (const d of targetDeliveries) {
-        const n = d.attemptCount + 1;
-        const jobId = `${d._id.toString()}-r${n}`;
-
-        d.status = 'pending';
-        d.nextAttemptAt = new Date();
-        d.lastError = null;
-        await d.save();
-
-        try {
-          await queue.add(
-            'deliver',
-            { deliveryId: d._id.toString() },
-            {
-              jobId,
-              attempts: 1,
-              removeOnComplete: true,
-            },
-          );
-        } catch {
-          // Allow in offline / test environments
-        }
-
-        replayedDeliveryIds.push(d._id.toString());
-      }
+      const replayedDeliveryIds = await this.requeueDeliveries(targetDeliveries);
 
       await recomputeEventStatus(eventId);
 
@@ -277,6 +250,31 @@ export class EventService {
     };
   }
 
+  private async requeueDeliveries(deliveries: IDelivery[]): Promise<string[]> {
+    const queue = getDeliveryQueue();
+    const ids: string[] = [];
+
+    for (const d of deliveries) {
+      const deliveryId = d._id.toString();
+      const jobId = `${deliveryId}-r${d.attemptCount + 1}`;
+
+      d.status = 'pending';
+      d.nextAttemptAt = new Date();
+      d.lastError = null;
+      await d.save();
+
+      try {
+        await queue.add('deliver', { deliveryId }, { jobId, attempts: 1, removeOnComplete: true });
+      } catch {
+        // The reconciler picks up pending deliveries that were not enqueued
+      }
+
+      ids.push(deliveryId);
+    }
+
+    return ids;
+  }
+
   async bulkReplay(input: BulkReplayInput, userId: string): Promise<BulkReplayResponse> {
     const from = input.from ? new Date(input.from) : undefined;
     const to = input.to ? new Date(input.to) : undefined;
@@ -290,21 +288,36 @@ export class EventService {
       limit: 500, // Maximum 500 events per call
     });
 
-    const updatedEvents: IEvent[] = [];
+    const replayedIds: string[] = [];
+    const legacyEvents: IEvent[] = [];
+
     for (const event of matchingEvents) {
       const eventIdStr = event._id ? event._id.toString() : event.id;
+      const deliveries = await DeliveryModel.find({ eventId: event._id });
+
+      // Events with deliveries are replayed per destination, so filters are respected
+      if (deliveries.length > 0) {
+        const targets = deliveries.filter((d) => d.status === 'failed' || d.status === 'dead');
+        if (targets.length === 0) continue;
+        await this.requeueDeliveries(targets);
+        await recomputeEventStatus(eventIdStr);
+        replayedIds.push(eventIdStr);
+        continue;
+      }
+
       const updated = await this.eventRepo.replay(eventIdStr);
       if (updated) {
-        updatedEvents.push(updated);
+        legacyEvents.push(updated);
+        replayedIds.push(eventIdStr);
       }
     }
 
-    // Enqueue in batches of 50
+    // Enqueue legacy events (no delivery rows) in batches of 50
     const BATCH_SIZE = 50;
     try {
       const queue = getDeliveryQueue();
-      for (let i = 0; i < updatedEvents.length; i += BATCH_SIZE) {
-        const batch = updatedEvents.slice(i, i + BATCH_SIZE);
+      for (let i = 0; i < legacyEvents.length; i += BATCH_SIZE) {
+        const batch = legacyEvents.slice(i, i + BATCH_SIZE);
         await Promise.all(
           batch.map((evt) => {
             const evtId = evt._id ? evt._id.toString() : evt.id;
@@ -324,8 +337,6 @@ export class EventService {
       // Non-blocking in environments without active Redis
     }
 
-    const replayedIds = updatedEvents.map((evt) => (evt._id ? evt._id.toString() : evt.id));
-
     // Write audit log for bulk replay
     await this.auditLogRepo.create({
       workspaceId: input.workspaceId,
@@ -334,13 +345,13 @@ export class EventService {
       resourceType: 'event',
       resourceId: input.endpointId || input.workspaceId,
       metadata: {
-        replayedCount: updatedEvents.length,
+        replayedCount: replayedIds.length,
         eventIds: replayedIds,
       },
     });
 
     return {
-      replayedCount: updatedEvents.length,
+      replayedCount: replayedIds.length,
       eventIds: replayedIds,
     };
   }

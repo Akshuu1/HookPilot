@@ -1,73 +1,60 @@
 import dns from 'node:dns';
 import net from 'node:net';
 
+const BLOCKED_IPV4: Array<[string, number]> = [
+  ['0.0.0.0', 8], // current network
+  ['10.0.0.0', 8], // private
+  ['100.64.0.0', 10], // carrier-grade NAT, includes some cloud metadata services
+  ['127.0.0.0', 8], // loopback
+  ['169.254.0.0', 16], // link-local and cloud metadata
+  ['172.16.0.0', 12], // private
+  ['192.0.0.0', 24], // IETF protocol assignments
+  ['192.0.2.0', 24], // documentation
+  ['192.88.99.0', 24], // 6to4 relay
+  ['192.168.0.0', 16], // private
+  ['198.18.0.0', 15], // benchmarking
+  ['198.51.100.0', 24], // documentation
+  ['203.0.113.0', 24], // documentation
+  ['224.0.0.0', 4], // multicast
+  ['240.0.0.0', 4], // reserved
+];
+
+const BLOCKED_IPV6: Array<[string, number]> = [
+  ['::', 96], // unspecified, loopback and IPv4-compatible
+  ['64:ff9b::', 96], // NAT64
+  ['64:ff9b:1::', 48], // local NAT64
+  ['100::', 64], // discard
+  ['2001::', 23], // IETF protocol assignments, includes Teredo
+  ['2001:db8::', 32], // documentation
+  ['2002::', 16], // 6to4
+  ['fc00::', 7], // unique local
+  ['fe80::', 10], // link-local
+  ['fec0::', 10], // site-local
+  ['ff00::', 8], // multicast
+];
+
+// Built on first use: the web app bundles this package and has no node:net
+let blockList: net.BlockList | null = null;
+
+function getBlockList(): net.BlockList {
+  if (!blockList) {
+    blockList = new net.BlockList();
+    for (const [address, prefix] of BLOCKED_IPV4) blockList.addSubnet(address, prefix, 'ipv4');
+    for (const [address, prefix] of BLOCKED_IPV6) blockList.addSubnet(address, prefix, 'ipv6');
+  }
+  return blockList;
+}
+
 /**
  * Checks whether an IP address belongs to private, loopback, link-local,
- * cloud-metadata, or reserved ranges (both IPv4 and IPv6).
+ * cloud-metadata, or reserved ranges (both IPv4 and IPv6). IPv4-mapped IPv6
+ * addresses are checked against the IPv4 ranges, in dotted or hex form.
  */
 export function isPrivateOrReservedIp(ip: string): boolean {
-  // Check for IPv4-mapped IPv6 address (e.g. ::ffff:127.0.0.1)
-  if (ip.startsWith('::ffff:')) {
-    const ipv4Part = ip.slice(7);
-    if (ipv4Part.includes('.')) {
-      return isPrivateOrReservedIp(ipv4Part);
-    }
-  }
-
-  // IPv4 range checks
-  if (net.isIPv4(ip)) {
-    const parts = ip.split('.').map(Number);
-    if (parts.length !== 4 || parts.some((p) => isNaN(p) || p < 0 || p > 255)) {
-      return true;
-    }
-
-    const [b0, b1] = parts;
-    if (b0 === undefined || b1 === undefined) return true;
-
-    // 0.0.0.0/8 (Broadcast/Current network)
-    if (b0 === 0) return true;
-    // 10.0.0.0/8 (Private RFC1918)
-    if (b0 === 10) return true;
-    // 127.0.0.0/8 (Loopback)
-    if (b0 === 127) return true;
-    // 169.254.0.0/16 (Link-local & AWS/GCP/Azure Cloud Metadata 169.254.169.254)
-    if (b0 === 169 && b1 === 254) return true;
-    // 172.16.0.0/12 (Private RFC1918: 172.16.0.0 - 172.31.255.255)
-    if (b0 === 172 && b1 >= 16 && b1 <= 31) return true;
-    // 192.168.0.0/16 (Private RFC1918)
-    if (b0 === 192 && b1 === 168) return true;
-    // 224.0.0.0/4 (Multicast) & 240.0.0.0/4 (Reserved)
-    if (b0 >= 224) return true;
-
-    return false;
-  }
-
-  // IPv6 range checks
-  if (net.isIPv6(ip)) {
-    const normalized = ip.toLowerCase();
-    // Loopback (::1)
-    if (normalized === '::1' || normalized === '0:0:0:0:0:0:0:1') return true;
-    // Unspecified (::)
-    if (normalized === '::' || normalized === '0:0:0:0:0:0:0:0') return true;
-    // Link-local unicast (fe80::/10 -> fe80 to febf)
-    if (
-      normalized.startsWith('fe8') ||
-      normalized.startsWith('fe9') ||
-      normalized.startsWith('fea') ||
-      normalized.startsWith('feb')
-    ) {
-      return true;
-    }
-    // Unique Local Address (fc00::/7 -> fc00 to fdff)
-    if (normalized.startsWith('fc') || normalized.startsWith('fd')) {
-      return true;
-    }
-
-    return false;
-  }
-
+  const family = net.isIP(ip);
   // If not valid IPv4 or IPv6, treat as unsafe
-  return true;
+  if (family === 0) return true;
+  return getBlockList().check(ip, family === 4 ? 'ipv4' : 'ipv6');
 }
 
 /**

@@ -104,6 +104,9 @@ const envSchema = z.object({
     .string()
     .default('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'),
 
+  // Bearer token for GET /metrics. Without it, /metrics is disabled in production.
+  METRICS_TOKEN: z.string().optional(),
+
   // SMTP & Alerts (Feature-specific: optional)
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().default(1025),

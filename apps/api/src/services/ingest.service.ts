@@ -196,28 +196,17 @@ export class IngestService {
         status: 'pending',
       });
     } catch (saveErr) {
-      // Ingest never returns 5xx because of idempotency or duplicate violation.
-      logger.error(
-        {
-          endpointId,
-          error: saveErr instanceof Error ? saveErr.message : String(saveErr),
-        },
-        'Event persistence encountered error, attempting recovery with existing event',
-      );
-      const existing = await this.eventRepo.findEndpointEvents({
-        endpointId,
-        limit: 1,
-      });
-      if (existing.events.length > 0) {
-        const fallbackEvt = existing.events[0]!;
-        await this.eventRepo.recordDuplicate(fallbackEvt.id, 'window', params.sourceIp);
-        persistResult = {
-          event: fallbackEvt as any,
-          isDuplicate: true,
-        };
-      } else {
-        throw saveErr;
+      // The event was not stored. Fail the request so the sender retries, and release
+      // the duplicate-window lock so that retry is not treated as a duplicate.
+      if (windowDupKey) {
+        try {
+          const redis = getRedisClient();
+          if (redis.status === 'ready') await redis.del(windowDupKey);
+        } catch {
+          // The lock expires on its own
+        }
       }
+      throw saveErr;
     }
 
     const { event, isDuplicate } = persistResult;

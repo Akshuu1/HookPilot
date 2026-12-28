@@ -48,14 +48,15 @@ const eventSchema = new Schema<IEvent>(
       required: true,
       uppercase: true,
     },
+    // Mixed, not Map: header names may contain '.', which Mongoose Maps reject
     headers: {
-      type: Map,
-      of: String,
-      required: true,
+      type: Schema.Types.Mixed,
+      default: {},
     },
+    // Not required: an empty body is a valid webhook
     rawBody: {
       type: String,
-      required: true,
+      default: '',
     },
     bodySize: {
       type: Number,

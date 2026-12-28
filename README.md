@@ -54,7 +54,7 @@ flowchart TD
 * **Distributed Circuit Breaking**: Rolling-window failure tracking in Redis opens after consecutive downstream 5xx/timeout errors to avoid hammering degraded receivers.
 * **Localhost Developer CLI Tunnel**: Bidirectional Socket.IO tunnel (`hookpilot listen 3000 --endpoint <slug>`) forwards webhooks to local development servers without opening firewall ports.
 * **SSRF Defense & Strict Origin Checks**: Pre-flight DNS resolution blocks loopback, private RFC 1918, and cloud metadata (`169.254.169.254`) ranges with pinned IP agents; cookie auth routes strictly require allowlisted `Origin` headers.
-* **Observability**: Prometheus metrics (`/metrics`), p50/p95/p99 latency tracking, and provisioned Grafana dashboards (`infra/grafana/`).
+* **Observability**: Prometheus metrics (`/metrics`, bearer-token protected in production), p50/p95/p99 latency tracking, and provisioned Grafana dashboards (`infra/grafana/`).
 
 ---
 
@@ -181,6 +181,7 @@ Core variables are required in production (`NODE_ENV=production`); startup also 
 | `JWT_REFRESH_SECRET` | **Required** (Prod) | API | Secret for signing refresh tokens ($\ge$ 32 chars, non-example in prod) |
 | `COOKIE_SECRET` | **Required** (Prod) | API | Secret for signing cookies ($\ge$ 32 chars, non-example in prod) |
 | `ENCRYPTION_KEY` | **Required** (Prod) | API & Worker | 32-byte hex key (64 hex chars, non-example in prod) for AES-256-GCM encryption |
+| `METRICS_TOKEN` | Optional | API | Bearer token for `GET /metrics`. Without it, `/metrics` returns 404 in production |
 | `PORT` | Optional (Default: `4000`) | API | Listening port for the API server |
 | `NODE_ENV` | Optional (Default: `development`) | API & Worker | Environment mode: `production`, `development`, or `test` |
 | `LOG_LEVEL` | Optional (Default: `info`) | API & Worker | Pino log level (`trace`, `debug`, `info`, `warn`, `error`, `fatal`, `silent`) |

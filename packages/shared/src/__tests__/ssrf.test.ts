@@ -93,3 +93,20 @@ describe('generateSlug', () => {
     expect(slugs.size).toBe(1000);
   });
 });
+
+describe('isPrivateOrReservedIp: alternate forms and special ranges', () => {
+  it.each([
+    '::ffff:7f00:1',
+    '::ffff:a9fe:a9fe',
+    '100.100.100.200',
+    '64:ff9b::a9fe:a9fe',
+    '2002:7f00:1::',
+    '0:0:0:0:0:ffff:7f00:1',
+  ])('blocks %s', (ip) => {
+    expect(isPrivateOrReservedIp(ip)).toBe(true);
+  });
+
+  it.each(['8.8.8.8', '1.1.1.1', '::ffff:808:808', '2606:4700:4700::1111'])('allows %s', (ip) => {
+    expect(isPrivateOrReservedIp(ip)).toBe(false);
+  });
+});
