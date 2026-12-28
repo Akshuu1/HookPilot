@@ -243,11 +243,14 @@ describe('Workspace & RBAC Integration Tests', () => {
     const listRes = await request(app).get('/workspaces').set('Authorization', `Bearer ${token}`);
 
     expect(listRes.status).toBe(200);
-    expect(listRes.body.workspaces).toHaveLength(1);
-    expect(listRes.body.workspaces[0]).toMatchObject({
-      name: 'Acme Corp',
-      role: 'owner',
-    });
+    // Registration provides a default workspace alongside the one just created
+    expect(listRes.body.workspaces).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "Owner User's Workspace", role: 'owner' }),
+        expect.objectContaining({ name: 'Acme Corp', role: 'owner' }),
+      ]),
+    );
+    expect(listRes.body.workspaces).toHaveLength(2);
   });
 
   it('enforces RBAC: admin can change roles, but a VIEWER CANNOT CHANGE ROLES', async () => {

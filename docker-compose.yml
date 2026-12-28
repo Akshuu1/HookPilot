@@ -76,7 +76,7 @@ services:
       LOG_LEVEL: info
       REDIS_URL: redis://redis:6379
       MONGODB_URI: mongodb://mongo:27017/hookpilot
-      ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
       CONCURRENCY: 10
       SMTP_HOST: mailpit
       SMTP_PORT: 1025

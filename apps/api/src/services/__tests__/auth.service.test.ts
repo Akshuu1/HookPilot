@@ -5,6 +5,7 @@ import type { RefreshTokenRepository } from '../../repositories/refresh-token.re
 import type { IUser } from '../../models/User.js';
 import type { IRefreshToken } from '../../models/RefreshToken.js';
 import * as security from '../../utils/security.js';
+import { workspaceService } from '../workspace.service.js';
 
 describe('AuthService Unit Tests', () => {
   let mockUserRepo: UserRepository;
@@ -40,6 +41,10 @@ describe('AuthService Unit Tests', () => {
         updatedAt: new Date(),
       } as unknown as IUser);
 
+      const createWorkspace = vi
+        .spyOn(workspaceService, 'createWorkspace')
+        .mockResolvedValue({} as never);
+
       const res = await service.register({
         email: 'test@example.com',
         password: 'password123',
@@ -50,6 +55,7 @@ describe('AuthService Unit Tests', () => {
       expect(res.accessToken).toBeDefined();
       expect(res.refreshToken).toBeDefined();
       expect(mockTokenRepo.create).toHaveBeenCalledOnce();
+      expect(createWorkspace).toHaveBeenCalledWith('user-123', "Test's Workspace");
     });
 
     it('throws 409 if email already exists', async () => {

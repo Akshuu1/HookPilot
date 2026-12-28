@@ -102,6 +102,12 @@ Navigate to [http://localhost:5173](http://localhost:5173) in your browser (or c
 
 ---
 
+### Run it in GitHub Codespaces
+
+No local Docker needed: create a codespace from the repository, open it in **VS Code desktop** so that `localhost` ports are forwarded to your machine, then run `docker compose up -d` and `npm run seed`. Stop the codespace afterwards to save your free hours.
+
+---
+
 ## 💻 Developer CLI Tunnel
 
 Receive webhooks sent to a HookPilot endpoint on your own machine, without opening firewall ports. The CLI is not published to npm, so build it from this repository.
@@ -132,8 +138,8 @@ Add `--server <API_URL>` for a deployed API (default `http://localhost:4000`). W
 | `POST` | `/auth/refresh` | Cookie + Origin | Rotates refresh cookie and issues access JWT (requires allowlisted `Origin`) |
 | `POST` | `/auth/logout` | Cookie + Origin | Revokes session and clears refresh cookie (requires allowlisted `Origin`) |
 | `GET` | `/workspaces` | Bearer | Lists user workspaces and active role (`owner`, `admin`, `member`, `viewer`) |
-| `GET` | `/endpoints` | Bearer | Lists endpoints with ingest URLs, masked secrets, and retry policies |
-| `POST` | `/endpoints` | Member+ | Provisions a new webhook endpoint with SSRF validation |
+| `GET` | `/workspaces/:id/endpoints` | Bearer | Lists endpoints with ingest URLs, masked secrets, and retry policies |
+| `POST` | `/workspaces/:id/endpoints` | Member+ | Provisions a new webhook endpoint with SSRF validation |
 | `GET` | `/endpoints/:id/events` | Member+ / Viewer | Cursor-paginated events with filters (`status`, `q`, `from`, `to`, `signatureValid`) |
 | `GET` | `/events/:id` | Viewer+ | Single event inspection with destination fan-out and attempt timeline |
 | `POST` | `/events/:id/replay` | Member+ | Re-enqueues delivery with incremented replay count and audit log entry |

@@ -481,8 +481,10 @@ export async function seed(): Promise<void> {
   console.log(`   3. GitHub CI/CD:      /in/github-actions`);
   console.log('\n💻 Sample CLI Key for Local Tunneling:');
   console.log(`   Key:      ${demoApiKey}`);
-  console.log(`   Command:  hookpilot login --key ${demoApiKey}`);
-  console.log(`             hookpilot listen 3000 --endpoint stripe-payments`);
+  console.log(`   Command:  node packages/cli/dist/index.js login --key ${demoApiKey}`);
+  console.log(
+    `             node packages/cli/dist/index.js listen 3000 --endpoint stripe-payments`,
+  );
   console.log('======================================================\n');
 
   await mongoose.disconnect();

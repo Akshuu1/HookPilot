@@ -1,0 +1,14 @@
+{
+  "name": "HookPilot",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "postCreateCommand": "npm install",
+  "forwardPorts": [5173, 4000, 8025],
+  "portsAttributes": {
+    "5173": { "label": "Dashboard" },
+    "4000": { "label": "API" },
+    "8025": { "label": "Mail" }
+  }
+}

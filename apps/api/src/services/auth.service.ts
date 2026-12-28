@@ -9,6 +9,7 @@ import {
   type RefreshTokenRepository,
   refreshTokenRepository as defaultRefreshTokenRepo,
 } from '../repositories/refresh-token.repository.js';
+import { workspaceService } from './workspace.service.js';
 import {
   hashPassword,
   verifyPassword,
@@ -46,6 +47,7 @@ export class AuthService {
       name: input.name,
       passwordHash,
     });
+    await workspaceService.createWorkspace(user.id, `${user.name}'s Workspace`);
 
     const tokens = await this.createTokens(user.id, user.email, user.name);
 

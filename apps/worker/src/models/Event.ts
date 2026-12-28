@@ -14,7 +14,7 @@ export interface IEvent extends Document {
   contentType?: string | null;
   sourceIp: string;
   signatureValid: boolean;
-  idempotencyKey: string;
+  idempotencyKey?: string | null;
   status: EventStatus;
   attemptCount: number;
   replayCount: number;
@@ -82,10 +82,10 @@ const eventSchema = new Schema<IEvent>(
       required: true,
       default: true,
     },
+    // Absent unless the sender provides one; must match the API model
     idempotencyKey: {
       type: String,
-      required: true,
-      index: true,
+      default: undefined,
     },
     status: {
       type: String,
@@ -126,7 +126,10 @@ const eventSchema = new Schema<IEvent>(
 eventSchema.index({ endpointId: 1, receivedAt: 1 });
 eventSchema.index({ endpointId: 1, receivedAt: -1, _id: -1 });
 eventSchema.index({ workspaceId: 1, status: 1, receivedAt: -1 });
-eventSchema.index({ endpointId: 1, idempotencyKey: 1 }, { unique: true, sparse: true });
+eventSchema.index(
+  { endpointId: 1, idempotencyKey: 1 },
+  { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } },
+);
 eventSchema.index({ searchIndex: 'text', rawBody: 'text' });
 eventSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 

@@ -68,9 +68,10 @@ test.describe('End-to-End Webhook Lifecycle Flow', () => {
     await expect(page.locator('h2')).toContainText(/Webhook (Endpoints|Delivery Network)/);
 
     // ----------------------------------------------------
-    // Step 2: Create Workspace
+    // Step 2: Create a second Workspace
     // ----------------------------------------------------
-    const selectWsBtn = page.locator('button:has-text("Select Workspace")');
+    // Registration selects the default workspace, so the switcher shows its name
+    const selectWsBtn = page.locator(`button:has-text("E2E Tester's Workspace")`);
     await expect(selectWsBtn).toBeVisible({ timeout: 10000 });
     await selectWsBtn.click();
 
