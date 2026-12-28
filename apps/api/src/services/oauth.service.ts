@@ -239,7 +239,10 @@ export class OAuthService {
       };
     }
 
-    if (cookieState && !safeEqual(cookieState, state)) {
+    // Sign-in is a top-level navigation, so its cookie must be present. Account
+    // linking starts with a cross-site request, where browsers may drop it.
+    const cookieRequired = !storedState.linkingUserId;
+    if (cookieState ? !safeEqual(cookieState, state) : cookieRequired) {
       logger.warn({ provider }, 'OAuth cookie state mismatch');
       return {
         isLinking: false,

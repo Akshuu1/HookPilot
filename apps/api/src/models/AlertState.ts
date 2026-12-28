@@ -2,6 +2,7 @@ import mongoose, { Schema, Document, Model, model } from 'mongoose';
 import type { AlertStateStatus } from '@hookpilot/shared';
 
 export interface IAlertState extends Document {
+  id: string;
   ruleId: mongoose.Types.ObjectId;
   status: AlertStateStatus;
   consecutiveClear: number;

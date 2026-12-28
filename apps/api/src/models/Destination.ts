@@ -7,6 +7,7 @@ export interface IDestinationCustomHeader {
 }
 
 export interface IDestination extends Document {
+  id: string;
   workspaceId: Types.ObjectId;
   endpointId: Types.ObjectId;
   name: string;

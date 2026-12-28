@@ -21,6 +21,10 @@ import { alertRuleRouter } from './routes/alert-rule.routes.js';
 export function createApp(): Express {
   const app = express();
 
+  // Hosts such as Render put one proxy in front of the app. Without this, every
+  // client shares the proxy's IP and therefore one auth rate limit.
+  if (env.NODE_ENV === 'production') app.set('trust proxy', 1);
+
   // Security headers via Helmet
   app.use(
     helmet({

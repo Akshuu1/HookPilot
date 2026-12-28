@@ -16,7 +16,7 @@ export interface OutboundResponse {
 
 export interface OutboundInit {
   headers: Record<string, string>;
-  body: string;
+  body: string | Buffer;
   signal: AbortSignal;
 }
 

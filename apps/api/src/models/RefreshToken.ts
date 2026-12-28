@@ -1,6 +1,7 @@
 import { Schema, model, type Document, type Types } from 'mongoose';
 
 export interface IRefreshToken extends Document {
+  id: string;
   userId: Types.ObjectId;
   tokenHash: string;
   expiresAt: Date;

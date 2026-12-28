@@ -1,6 +1,7 @@
 import { Schema, model, type Document, type Types } from 'mongoose';
 
 export interface IApiKey extends Document {
+  id: string;
   workspaceId: Types.ObjectId;
   name: string;
   prefix: string;

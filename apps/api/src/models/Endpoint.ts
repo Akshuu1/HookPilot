@@ -7,6 +7,7 @@ import {
 } from '@hookpilot/shared';
 
 export interface IEndpoint extends Document {
+  id: string;
   workspaceId: Types.ObjectId;
   name: string;
   slug: string;

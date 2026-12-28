@@ -2,6 +2,7 @@ import { Schema, model, type Document, type Types } from 'mongoose';
 import { WorkspaceRoles, type WorkspaceRole } from '@hookpilot/shared';
 
 export interface IMembership extends Document {
+  id: string;
   workspaceId: Types.ObjectId;
   userId: Types.ObjectId;
   role: WorkspaceRole;

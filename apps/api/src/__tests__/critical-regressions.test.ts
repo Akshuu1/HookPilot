@@ -45,6 +45,7 @@ import { DeliveryProcessor } from '../../../worker/src/processors/delivery.proce
 import { outbound } from '../../../worker/src/utils/outbound-request.js';
 import { env } from '../config/env.js';
 import { app } from '../app.js';
+import { encryptSecret } from '../utils/crypto.js';
 
 let mongo: MongoMemoryServer;
 const workspaceId = new Types.ObjectId();
@@ -271,5 +272,75 @@ describe('metrics access', () => {
     } finally {
       env.NODE_ENV = previous;
     }
+  });
+});
+
+describe('hardening', () => {
+  it('searches for the text typed, not a regular expression', async () => {
+    const endpoint = await createEndpoint();
+    await ingest('{"note":"price (usd)"}');
+    const search = (q: string) =>
+      eventRepository.findEndpointEvents({ endpointId: endpoint.id, q, limit: 10 } as never);
+
+    await expect(search('price (')).resolves.toBeDefined();
+    expect(JSON.stringify(await search('.*'))).not.toContain('price');
+  });
+
+  it('keeps the exact bytes of a binary payload', async () => {
+    await createEndpoint();
+    const bytes = Buffer.from([0xff, 0xfe, 0x00, 0x41]);
+    const response = await request(app)
+      .post('/in/regression-slug')
+      .set('Content-Type', 'application/octet-stream')
+      .send(bytes);
+
+    const stored = await EventModel.findById(response.body.eventId);
+    expect(Buffer.from(stored!.rawBodyBase64!, 'base64')).toEqual(bytes);
+  });
+
+  it('answers 413 to an oversized payload instead of dropping the connection', async () => {
+    const response = await request(app)
+      .post('/in/regression-slug')
+      .set('Content-Type', 'text/plain')
+      .send('x'.repeat(1024 * 1024 + 10));
+
+    expect(response.status).toBe(413);
+  });
+
+  it('does not store custom header values with the attempt', async () => {
+    const result = await performDestinationDelivery(
+      { _id: new Types.ObjectId(), headers: {}, rawBody: '{}' } as never,
+      {
+        url: 'http://127.0.0.1:9/',
+        customHeaders: [{ name: 'X-Api-Key', valueEncrypted: encryptSecret('top-secret') }],
+      } as never,
+      { slug: 'regression-slug' } as never,
+      1,
+    );
+
+    expect(result.requestHeaders['x-api-key']).toBe('[REDACTED]');
+  });
+
+  it('does not send a delivery that another job already handled', async () => {
+    const endpoint = await createEndpoint();
+    await DestinationModel.create({
+      workspaceId,
+      endpointId: endpoint._id,
+      name: 'only',
+      url: 'https://example.com/hook',
+      isActive: true,
+    });
+    await ingest('{"n":1}');
+    const deliveryId = String(jobs[0]!.data.deliveryId);
+    await DeliveryModel.updateOne({ _id: deliveryId }, { status: 'delivered' });
+    const network = vi.spyOn(delivery, 'performDestinationDelivery');
+    const processor = new DeliveryProcessor({
+      canExecute: async () => ({ allowed: true }),
+    } as never);
+
+    const result = await processor.process({ id: deliveryId, data: { deliveryId } } as never);
+
+    expect(result.status).toBe('skipped');
+    expect(network).not.toHaveBeenCalled();
   });
 });

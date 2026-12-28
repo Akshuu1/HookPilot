@@ -30,6 +30,7 @@ export interface IngestParams {
   method: string;
   headers: Record<string, string | string[] | undefined>;
   rawBody: string;
+  rawBodyBase64?: string | undefined;
   bodySize: number;
   contentType?: string | null;
   sourceIp: string;
@@ -134,7 +135,9 @@ export class IngestService {
 
     // If no explicit idempotency key and duplicate window is enabled (> 0), check short duplicate window via Redis
     if (!idempotencyKey && windowSec > 0) {
-      const bodyHash = createHash('sha256').update(params.rawBody).digest('hex');
+      const bodyHash = createHash('sha256')
+        .update(params.rawBodyBase64 ?? params.rawBody)
+        .digest('hex');
       windowDupKey = `dup:${endpointId}:${bodyHash}`;
 
       try {
@@ -188,6 +191,7 @@ export class IngestService {
         method: params.method,
         headers: sanitizedHeaders,
         rawBody: params.rawBody,
+        ...(params.rawBodyBase64 ? { rawBodyBase64: params.rawBodyBase64 } : {}),
         bodySize: params.bodySize,
         contentType: params.contentType ?? null,
         sourceIp: params.sourceIp,

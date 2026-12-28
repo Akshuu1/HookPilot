@@ -2,6 +2,7 @@ import mongoose, { Schema, model, type Document, type Types, type Model } from '
 import { DeliveryStatuses, type DeliveryStatus } from '@hookpilot/shared';
 
 export interface IDelivery extends Document {
+  id: string;
   workspaceId: Types.ObjectId;
   eventId: Types.ObjectId;
   destinationId: Types.ObjectId;

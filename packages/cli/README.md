@@ -11,20 +11,18 @@ The official command-line interface for **HookPilot**. Tunnel live production an
 - 🔄 **Automatic Fallback**: If no CLI session is active, webhooks automatically deliver to your remote destination URL.
 - ⏱ **Live Heartbeat**: 30-second Redis lease with 10-second automatic heartbeats.
 - 🎨 **Colored Terminal Logging**: Live HTTP method, status codes, response time, and event IDs.
-- 📦 **No Install Required**: Run instantly with `npx hookpilot`.
+- 📦 **Runs from this repository**: not published to npm. The public `hookpilot` package there is unrelated, so do not run it with `npx`.
 
 ---
 
 ## Installation & Running
 
-### Using NPX (Recommended)
-```bash
-npx hookpilot --help
-```
+From the repository root:
 
-### Global Install
 ```bash
-npm install -g hookpilot
+npm install
+npm run build --workspace=hookpilot
+node packages/cli/dist/index.js --help
 ```
 
 ---
@@ -37,10 +35,10 @@ Saves your workspace API key to `~/.hookpilot/config.json` with secure file perm
 
 ```bash
 # Login with your API key
-npx hookpilot login --key hp_live_abcdef1234567890
+node packages/cli/dist/index.js login --key hp_live_abcdef1234567890
 
 # Optional: specify custom HookPilot server URL (defaults to http://localhost:4000)
-npx hookpilot login --key hp_live_abcdef1234567890 --server https://api.hookpilot.com
+node packages/cli/dist/index.js login --key hp_live_abcdef1234567890 --server https://api.hookpilot.com
 ```
 
 ### 2. `hookpilot listen`
@@ -49,13 +47,13 @@ Connects to the HookPilot tunnel and forwards inbound webhooks directly to your 
 
 ```bash
 # Listen on port 3000 for webhooks sent to endpoint slug 'stripe-webhooks'
-npx hookpilot listen 3000 --endpoint stripe-webhooks
+node packages/cli/dist/index.js listen 3000 --endpoint stripe-webhooks
 
 # Forward to a specific local path (e.g. /api/webhooks)
-npx hookpilot listen 3000 --endpoint stripe-webhooks --path /api/webhooks
+node packages/cli/dist/index.js listen 3000 --endpoint stripe-webhooks --path /api/webhooks
 
 # Override API key or server URL for a single session
-npx hookpilot listen 3000 --endpoint stripe-webhooks --key hp_live_... --server https://api.hookpilot.com
+node packages/cli/dist/index.js listen 3000 --endpoint stripe-webhooks --key hp_live_... --server https://api.hookpilot.com
 ```
 
 ---
@@ -83,7 +81,7 @@ app.listen(3000, () => {
 
 2. Start the HookPilot tunnel:
 ```bash
-npx hookpilot listen 3000 --endpoint my-webhook-slug --path /webhook
+node packages/cli/dist/index.js listen 3000 --endpoint my-webhook-slug --path /webhook
 ```
 
 3. Send a test webhook to your HookPilot ingest URL:

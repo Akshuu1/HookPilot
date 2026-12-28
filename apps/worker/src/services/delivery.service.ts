@@ -32,6 +32,16 @@ const HOP_BY_HOP_HEADERS = new Set([
   'content-length',
 ]);
 
+/** The exact bytes received: `rawBody` is lossy for payloads that are not UTF-8. */
+export function eventBody(event: IEvent): string | Buffer {
+  return event.rawBodyBase64 ? Buffer.from(event.rawBodyBase64, 'base64') : event.rawBody;
+}
+
+function sign(secret: string, timestamp: number, body: string | Buffer): string {
+  const hmac = createHmac('sha256', secret).update(`${timestamp}.`).update(body).digest('hex');
+  return `t=${timestamp},v1=${hmac}`;
+}
+
 /**
  * Classifies HTTP response status:
  * - 2xx: success
@@ -114,9 +124,7 @@ export function buildForwardHeaders(
     }
   }
 
-  const signaturePayload = `${timestamp}.${event.rawBody}`;
-  const hmac = createHmac('sha256', signingSecret).update(signaturePayload).digest('hex');
-  safeHeaders['x-hookpilot-signature'] = `t=${timestamp},v1=${hmac}`;
+  safeHeaders['x-hookpilot-signature'] = sign(signingSecret, timestamp, eventBody(event));
 
   return safeHeaders;
 }
@@ -140,7 +148,7 @@ export async function performDelivery(
   try {
     const response = await outbound.post(endpoint.destinationUrl, {
       headers: requestHeaders,
-      body: event.rawBody,
+      body: eventBody(event),
       signal: controller.signal,
     });
 
@@ -275,6 +283,7 @@ export async function performTunnelDelivery(
           path: '/',
           headers: requestHeaders,
           rawBody: event.rawBody,
+          rawBodyBase64: event.rawBodyBase64 ?? undefined,
           timeoutMs,
         };
 
@@ -344,9 +353,12 @@ export async function performDestinationDelivery(
   safeHeaders['x-hookpilot-event-id'] = eventIdStr;
   safeHeaders['x-hookpilot-attempt'] = attemptNumber.toString();
 
-  // Decrypt and apply Destination custom headers
+  // Decrypt and apply Destination custom headers. Their values are secrets, so
+  // they are masked in the copy that gets stored with the attempt.
+  const secretHeaders = new Set<string>();
   if (destination.customHeaders && destination.customHeaders.length > 0) {
     for (const h of destination.customHeaders) {
+      secretHeaders.add(h.name.toLowerCase());
       try {
         safeHeaders[h.name.toLowerCase()] = decryptSecret(h.valueEncrypted);
       } catch {
@@ -371,9 +383,15 @@ export async function performDestinationDelivery(
     }
   }
 
-  const signaturePayload = `${timestamp}.${event.rawBody}`;
-  const hmac = createHmac('sha256', signingSecret).update(signaturePayload).digest('hex');
-  safeHeaders['x-hookpilot-signature'] = `t=${timestamp},v1=${hmac}`;
+  const body = eventBody(event);
+  safeHeaders['x-hookpilot-signature'] = sign(signingSecret, timestamp, body);
+
+  const storedHeaders = Object.fromEntries(
+    Object.entries(safeHeaders).map(([name, value]) => [
+      name,
+      secretHeaders.has(name) ? '[REDACTED]' : value,
+    ]),
+  );
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
@@ -382,7 +400,7 @@ export async function performDestinationDelivery(
   try {
     const response = await outbound.post(destination.url, {
       headers: safeHeaders,
-      body: event.rawBody,
+      body,
       signal: controller.signal,
     });
 
@@ -410,7 +428,7 @@ export async function performDestinationDelivery(
       durationMs,
       responseBodySnippet,
       error: response.ok ? null : `HTTP ${response.status}`,
-      requestHeaders: safeHeaders,
+      requestHeaders: storedHeaders,
       responseHeaders,
       retryAfterSec,
     };
@@ -432,7 +450,7 @@ export async function performDestinationDelivery(
       durationMs,
       responseBodySnippet: '',
       error: errorMsg,
-      requestHeaders: safeHeaders,
+      requestHeaders: storedHeaders,
       responseHeaders: {},
       retryAfterSec: null,
     };

@@ -7,10 +7,14 @@ export class ReconcilerService {
     const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000);
 
     const orphanedDeliveries = await DeliveryModel.find({
-      status: 'pending',
-      // Capture-only deliveries have no scheduled attempt and must never be sent
-      nextAttemptAt: { $ne: null },
-      createdAt: { $lte: twoMinutesAgo },
+      $or: [
+        // Capture-only deliveries have no scheduled attempt and must never be sent
+        { status: 'pending', nextAttemptAt: { $ne: null }, createdAt: { $lte: twoMinutesAgo } },
+        // A retry that is overdue: its delayed job was lost
+        { status: 'failed', nextAttemptAt: { $ne: null, $lte: twoMinutesAgo } },
+        // The worker died while sending
+        { status: 'delivering', updatedAt: { $lte: twoMinutesAgo } },
+      ],
     });
 
     let enqueuedCount = 0;
@@ -26,6 +30,8 @@ export class ReconcilerService {
           if (state === 'active' || state === 'waiting' || state === 'delayed') {
             continue; // Job already active or waiting in queue
           }
+          // A finished job keeps its id, and BullMQ ignores an add with the same one
+          await existingJob.remove();
         }
 
         await queue.add(

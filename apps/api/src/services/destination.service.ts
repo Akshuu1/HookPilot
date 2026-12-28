@@ -143,8 +143,8 @@ export class DestinationService {
       url: input.url,
       customHeaders,
       isActive: input.isActive !== undefined ? input.isActive : true,
-      retryPolicy: input.retryPolicy,
-      rateLimitPerMin: input.rateLimitPerMin,
+      ...(input.retryPolicy ? { retryPolicy: input.retryPolicy } : {}),
+      ...(input.rateLimitPerMin ? { rateLimitPerMin: input.rateLimitPerMin } : {}),
       filter: input.filter ?? null,
       outboundSecretEncrypted,
     });

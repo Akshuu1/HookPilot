@@ -10,6 +10,7 @@ export interface IAlertHistoryNotification {
 }
 
 export interface IAlertHistory extends Document {
+  id: string;
   workspaceId: mongoose.Types.ObjectId;
   ruleId: mongoose.Types.ObjectId;
   firedAt: Date;

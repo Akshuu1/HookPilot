@@ -1,6 +1,7 @@
 import { Schema, model, type Document, type Types } from 'mongoose';
 
 export interface IDeliveryAttempt extends Document {
+  id: string;
   eventId: Types.ObjectId;
   deliveryId?: Types.ObjectId | null;
   destinationId?: Types.ObjectId | null;

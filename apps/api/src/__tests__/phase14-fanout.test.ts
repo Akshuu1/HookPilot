@@ -227,6 +227,7 @@ describe('Phase 14: Fan-out Backend Comprehensive Tests', () => {
 
       // Process failing delivery
       vi.spyOn(DeliveryModel, 'findById').mockResolvedValue(deliveryFailing as any);
+      vi.spyOn(DeliveryModel, 'findOneAndUpdate').mockResolvedValue(deliveryFailing as any);
       vi.spyOn(DestinationModel, 'findById').mockResolvedValue(mockFailingDest as any);
 
       const resFailing = await processor.process({
@@ -240,6 +241,7 @@ describe('Phase 14: Fan-out Backend Comprehensive Tests', () => {
 
       // Process healthy delivery immediately after
       vi.spyOn(DeliveryModel, 'findById').mockResolvedValue(deliveryHealthy as any);
+      vi.spyOn(DeliveryModel, 'findOneAndUpdate').mockResolvedValue(deliveryHealthy as any);
       vi.spyOn(DestinationModel, 'findById').mockResolvedValue(mockHealthyDest as any);
 
       const resHealthy = await processor.process({
