@@ -21,6 +21,16 @@ The demo runs on free-tier hosting: the API sleeps when idle and takes about a m
 
 The **Event Inspector** shows incoming webhooks live, with signature status, per-destination filter results, attempt timelines, payload inspection, duplicate counters and single or bulk replay.
 
+![HookPilot demo: sign in, watch webhooks arrive live, inspect and replay one, see a failed delivery and analytics](docs/images/demo.gif)
+
+[Watch the full demo video (MP4, 43 s)](docs/images/demo.mp4). Recorded against a local Docker Compose stack with sample data.
+
+| Endpoints | Live Event Inspector |
+| :---: | :---: |
+| ![Endpoints page](docs/images/endpoints.png) | ![Event Inspector page](docs/images/event-inspector.png) |
+| **Event detail and replay** | **Analytics** |
+| ![Event detail drawer](docs/images/event-detail.png) | ![Analytics page](docs/images/analytics.png) |
+
 ---
 
 ## 🏛️ System Architecture

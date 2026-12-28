@@ -179,6 +179,12 @@ export function EventInspectorPage() {
               nextAttemptAt: null,
             };
 
+            // The API can announce one event more than once; a second row would
+            // duplicate the React key and leave overlapping rows behind
+            if (oldData.pages.some((page) => page.events.some((e) => e.id === msg.eventId))) {
+              return oldData;
+            }
+
             const newFirstPage = {
               ...oldData.pages[0],
               events: [newEvent, ...oldData.pages[0].events],

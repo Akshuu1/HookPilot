@@ -59,8 +59,12 @@ export async function recomputeEventStatus(
     }
   }
 
-  if (event.status !== newStatus) {
+  // Total across destinations, shown in the event list
+  const attemptCount = deliveries.reduce((sum, d) => sum + (d.attemptCount ?? 0), 0);
+
+  if (event.status !== newStatus || event.attemptCount !== attemptCount) {
     event.status = newStatus;
+    event.attemptCount = attemptCount;
     await event.save();
 
     // Publish event:update to Redis 'events'
