@@ -119,7 +119,9 @@ function collectFieldNames(group: unknown): string[] {
 export const BaseFilterGroupSchema: z.ZodType<FilterGroup> = z.lazy(() =>
   z.object({
     combinator: z.enum(FilterCombinators),
-    conditions: z.array(z.union([FilterConditionSchema, BaseFilterGroupSchema])).max(20),
+    conditions: z
+      .array(z.union([FilterConditionSchema, BaseFilterGroupSchema]))
+      .max(20, { message: 'Filter exceeds maximum of 20 conditions' }),
   }),
 );
 

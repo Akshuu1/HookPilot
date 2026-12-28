@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer';
 import type { Request, Response, NextFunction } from 'express';
 import { checkEndpointRateLimit } from '../middlewares/ingest-rate-limiter.js';
 import {
@@ -33,10 +34,7 @@ export class IngestController {
         return;
       }
 
-      const sourceIp =
-        (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
-        req.socket.remoteAddress ||
-        'unknown';
+      const sourceIp = req.ip || req.socket.remoteAddress || 'unknown';
 
       const contentType = (req.headers['content-type'] as string) || null;
 
@@ -45,6 +43,7 @@ export class IngestController {
         method: req.method,
         headers: req.headers,
         rawBody,
+        rawBodyBase64: isUtf8(rawBodyBuffer) ? undefined : rawBodyBuffer.toString('base64'),
         bodySize: rawBodyBuffer.length,
         contentType,
         sourceIp,

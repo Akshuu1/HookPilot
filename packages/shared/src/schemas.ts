@@ -30,7 +30,7 @@ export const SampleEventPayloadSchema = z.object({
   id: z.string(),
   slug: z.string().min(1),
   rawBody: z.string(),
-  headers: z.record(z.string()),
+  headers: z.record(z.string(), z.string()),
   receivedAt: z.string().datetime(),
 });
 
@@ -267,7 +267,7 @@ export const EventResponseSchema = z.object({
   endpointId: z.string(),
   receivedAt: z.string().datetime(),
   method: z.string(),
-  headers: z.record(z.string()),
+  headers: z.record(z.string(), z.string()),
   rawBody: z.string(),
   bodySize: z.number(),
   contentType: z.string().nullable(),
@@ -298,7 +298,7 @@ export const DeliveryAttemptResponseSchema = z.object({
   attemptNumber: z.number(),
   startedAt: z.string().datetime(),
   durationMs: z.number(),
-  requestHeaders: z.record(z.string()),
+  requestHeaders: z.record(z.string(), z.string()),
   responseStatus: z.number(),
   responseBodySnippet: z.string(),
   error: z.string().nullable().optional(),
@@ -378,7 +378,7 @@ export const TestFilterInputSchema = z
     sample: z
       .object({
         body: z.any().optional(),
-        headers: z.record(z.any()).optional(),
+        headers: z.record(z.string(), z.any()).optional(),
         method: z.string().optional(),
         contentType: z.string().optional(),
       })
@@ -506,7 +506,7 @@ export const AuditLogResponseSchema = z.object({
   action: z.string(),
   resourceType: z.string(),
   resourceId: z.string(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
   createdAt: z.string().datetime(),
 });
 
@@ -550,7 +550,7 @@ export const TunnelEventMessageSchema = z.object({
   endpointSlug: z.string(),
   method: z.string(),
   path: z.string().default('/'),
-  headers: z.record(z.string()),
+  headers: z.record(z.string(), z.string()),
   rawBody: z.string(),
   timeoutMs: z.number().default(15000),
 });
@@ -560,7 +560,7 @@ export type TunnelEventMessage = z.infer<typeof TunnelEventMessageSchema>;
 export const TunnelResponseMessageSchema = z.object({
   eventId: z.string(),
   responseStatus: z.number(),
-  responseHeaders: z.record(z.string()).optional(),
+  responseHeaders: z.record(z.string(), z.string()).optional(),
   responseBodySnippet: z.string().default(''),
   durationMs: z.number(),
   error: z.string().nullable().optional(),

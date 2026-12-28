@@ -32,12 +32,12 @@ export const slackChannelConfigSchema = z.object({
 export const createAlertChannelSchema = z.object({
   type: z.enum(['email', 'slack']),
   name: z.string().min(1).max(100).trim(),
-  config: z.record(z.unknown()), // validated conditionally by type in service/controller
+  config: z.record(z.string(), z.unknown()), // validated conditionally by type in service/controller
 });
 
 export const updateAlertChannelSchema = z.object({
   name: z.string().min(1).max(100).trim().optional(),
-  config: z.record(z.unknown()).optional(),
+  config: z.record(z.string(), z.unknown()).optional(),
 });
 
 export interface AlertChannelResponse {

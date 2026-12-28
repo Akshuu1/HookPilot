@@ -2,6 +2,7 @@ import mongoose, { Schema, Document, Model, model } from 'mongoose';
 import type { OAuthProvider } from '@hookpilot/shared';
 
 export interface IIdentity extends Document {
+  id: string;
   userId: mongoose.Types.ObjectId;
   provider: OAuthProvider;
   providerUserId: string;

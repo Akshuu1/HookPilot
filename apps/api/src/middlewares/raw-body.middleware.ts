@@ -27,10 +27,15 @@ export function rawBodyCapture(req: Request, _res: Response, next: NextFunction)
   const chunks: Buffer[] = [];
   let totalBytes = 0;
 
+  let rejected = false;
+
   req.on('data', (chunk: Buffer) => {
+    // Keep draining after rejecting, so the sender can read the 413 response
+    if (rejected) return;
     totalBytes += chunk.length;
     if (totalBytes > ONE_MB) {
-      req.destroy();
+      rejected = true;
+      chunks.length = 0;
       next(
         new AppError('Payload Too Large: Maximum allowed size is 1 MB', 413, 'PAYLOAD_TOO_LARGE'),
       );
@@ -40,6 +45,7 @@ export function rawBodyCapture(req: Request, _res: Response, next: NextFunction)
   });
 
   req.on('end', () => {
+    if (rejected) return;
     const rawBuffer = Buffer.concat(chunks);
     req.rawBodyBuffer = rawBuffer;
     req.rawBody = rawBuffer.toString('utf8');

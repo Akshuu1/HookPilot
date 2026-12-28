@@ -1,6 +1,7 @@
 import { Schema, model, type Document, type Types } from 'mongoose';
 
 export interface IWorkspace extends Document {
+  id: string;
   name: string;
   ownerId: Types.ObjectId;
   retentionDays: number;

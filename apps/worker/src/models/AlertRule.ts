@@ -2,6 +2,7 @@ import mongoose, { Schema, Document, Model, model } from 'mongoose';
 import type { AlertRuleCondition, AlertRuleScope } from '@hookpilot/shared';
 
 export interface IAlertRule extends Document {
+  id: string;
   workspaceId: mongoose.Types.ObjectId;
   name: string;
   enabled: boolean;

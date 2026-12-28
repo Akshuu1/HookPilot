@@ -1,4 +1,4 @@
-import { Types, type FilterQuery } from 'mongoose';
+import { Types, type QueryFilter } from 'mongoose';
 import { encodeCursor, type CursorData, type EventStatus } from '@hookpilot/shared';
 import { EventModel, type IEvent } from '../models/Event.js';
 import { DeliveryAttemptModel, type IDeliveryAttempt } from '../models/DeliveryAttempt.js';
@@ -9,6 +9,7 @@ export interface CreateEventData {
   method: string;
   headers: Record<string, string>;
   rawBody: string;
+  rawBodyBase64?: string;
   bodySize: number;
   contentType?: string | null;
   sourceIp: string;
@@ -156,7 +157,7 @@ export class MongoEventRepository implements EventRepository {
     }
 
     const limit = Math.min(Math.max(params.limit || 20, 1), 100);
-    const conditions: FilterQuery<IEvent>[] = [
+    const conditions: QueryFilter<IEvent>[] = [
       { endpointId: new Types.ObjectId(params.endpointId) },
     ];
 
@@ -180,7 +181,7 @@ export class MongoEventRepository implements EventRepository {
     }
 
     if (params.q && params.q.trim()) {
-      const term = params.q.trim();
+      const term = params.q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       conditions.push({
         $or: [
           { searchIndex: { $regex: term, $options: 'i' } },
@@ -201,7 +202,7 @@ export class MongoEventRepository implements EventRepository {
       });
     }
 
-    const query: FilterQuery<IEvent> =
+    const query: QueryFilter<IEvent> =
       conditions.length === 1 ? conditions[0]! : { $and: conditions };
 
     // Fetch limit + 1 to check if there is a next page
@@ -255,7 +256,7 @@ export class MongoEventRepository implements EventRepository {
   async findEventsForBulkReplay(filter: BulkReplayFilterParams): Promise<IEvent[]> {
     if (!Types.ObjectId.isValid(filter.workspaceId)) return [];
 
-    const conditions: FilterQuery<IEvent>[] = [
+    const conditions: QueryFilter<IEvent>[] = [
       { workspaceId: new Types.ObjectId(filter.workspaceId) },
     ];
 
@@ -276,7 +277,7 @@ export class MongoEventRepository implements EventRepository {
       conditions.push({ receivedAt: dateCond });
     }
 
-    const query: FilterQuery<IEvent> =
+    const query: QueryFilter<IEvent> =
       conditions.length === 1 ? conditions[0]! : { $and: conditions };
     const limit = Math.min(filter.limit || 500, 500);
 

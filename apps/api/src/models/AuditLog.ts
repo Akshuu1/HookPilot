@@ -1,6 +1,7 @@
 import { Schema, model, type Document, type Types } from 'mongoose';
 
 export interface IAuditLog extends Document {
+  id: string;
   workspaceId: Types.ObjectId;
   userId: Types.ObjectId;
   action: string;

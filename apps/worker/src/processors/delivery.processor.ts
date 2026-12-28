@@ -17,6 +17,8 @@ import { circuitBreaker, type CircuitBreaker } from '../services/circuit-breaker
 import { getRedisClient, getDeliveryQueue } from '../config/redis.js';
 import { logger } from '../config/logger.js';
 
+export const STALE_DELIVERY_MS = 2 * 60 * 1000;
+
 export interface DeliveryJobData {
   deliveryId?: string;
   eventId?: string;
@@ -274,9 +276,22 @@ export class DeliveryProcessor {
       return { status: 'circuit_breaker_paused', id: deliveryId };
     }
 
-    // 4. Update status to 'delivering'
+    // 4. Claim the delivery. A stale 'delivering' one belongs to a worker that died.
+    const claimed = await DeliveryModel.findOneAndUpdate(
+      {
+        _id: delivery._id,
+        $or: [
+          { status: { $in: ['pending', 'failed'] } },
+          { status: 'delivering', updatedAt: { $lt: new Date(Date.now() - STALE_DELIVERY_MS) } },
+        ],
+      },
+      { $set: { status: 'delivering' } },
+    );
+    if (!claimed) {
+      logger.info({ deliveryId, status: delivery.status }, 'Delivery already handled, skipping');
+      return { status: 'skipped', id: deliveryId };
+    }
     delivery.status = 'delivering';
-    await delivery.save();
     await recomputeEventStatus(delivery.eventId.toString());
     await this.publishDeliveryStatus('delivery.update', delivery);
 
@@ -299,7 +314,7 @@ export class DeliveryProcessor {
       requestHeaders: deliveryResult.requestHeaders,
       responseStatus: deliveryResult.status,
       responseBodySnippet: deliveryResult.responseBodySnippet,
-      error: deliveryResult.error,
+      error: deliveryResult.error ?? null,
       success: classification === 'success',
     });
 
@@ -488,7 +503,7 @@ export class DeliveryProcessor {
       requestHeaders: deliveryResult.requestHeaders,
       responseStatus: deliveryResult.status,
       responseBodySnippet: deliveryResult.responseBodySnippet,
-      error: deliveryResult.error,
+      error: deliveryResult.error ?? null,
       success: classification === 'success',
     });
 

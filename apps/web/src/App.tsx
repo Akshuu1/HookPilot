@@ -1,16 +1,27 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from './store/auth.store.js';
 import { authApi } from './api/auth.api.js';
 import { AppLayout } from './components/layout/AppLayout.js';
 import { LoginPage } from './pages/LoginPage.js';
 import { OAuthCallbackPage } from './pages/OAuthCallbackPage.js';
-import { EndpointsPage } from './pages/EndpointsPage.js';
-import { EventInspectorPage } from './pages/EventInspectorPage.js';
-import { AlertsPage } from './pages/AlertsPage.js';
-import { AnalyticsPage } from './pages/AnalyticsPage.js';
-import { SettingsPage } from './pages/SettingsPage.js';
 import { LoadingSpinner } from './components/common/LoadingSpinner.js';
+
+const EndpointsPage = lazy(() =>
+  import('./pages/EndpointsPage.js').then((m) => ({ default: m.EndpointsPage })),
+);
+const EventInspectorPage = lazy(() =>
+  import('./pages/EventInspectorPage.js').then((m) => ({ default: m.EventInspectorPage })),
+);
+const AlertsPage = lazy(() =>
+  import('./pages/AlertsPage.js').then((m) => ({ default: m.AlertsPage })),
+);
+const AnalyticsPage = lazy(() =>
+  import('./pages/AnalyticsPage.js').then((m) => ({ default: m.AnalyticsPage })),
+);
+const SettingsPage = lazy(() =>
+  import('./pages/SettingsPage.js').then((m) => ({ default: m.SettingsPage })),
+);
 
 function ProtectedRoute({ children }: { children: JSX.Element }) {
   const { isAuthenticated, isLoading } = useAuthStore();
@@ -61,27 +72,29 @@ export function App() {
 
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<LoginPage />} />
-        <Route path="/auth/callback" element={<OAuthCallbackPage />} />
+      <Suspense fallback={<LoadingSpinner fullScreen />}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<LoginPage />} />
+          <Route path="/auth/callback" element={<OAuthCallbackPage />} />
 
-        <Route
-          element={
-            <ProtectedRoute>
-              <AppLayout />
-            </ProtectedRoute>
-          }
-        >
-          <Route path="/" element={<Navigate to="/endpoints" replace />} />
-          <Route path="/endpoints" element={<EndpointsPage />} />
-          <Route path="/events" element={<EventInspectorPage />} />
-          <Route path="/alerts" element={<AlertsPage />} />
-          <Route path="/analytics" element={<AnalyticsPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-          <Route path="*" element={<Navigate to="/endpoints" replace />} />
-        </Route>
-      </Routes>
+          <Route
+            element={
+              <ProtectedRoute>
+                <AppLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="/" element={<Navigate to="/endpoints" replace />} />
+            <Route path="/endpoints" element={<EndpointsPage />} />
+            <Route path="/events" element={<EventInspectorPage />} />
+            <Route path="/alerts" element={<AlertsPage />} />
+            <Route path="/analytics" element={<AnalyticsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="*" element={<Navigate to="/endpoints" replace />} />
+          </Route>
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

@@ -17,6 +17,7 @@ interface TunnelEventPayload {
   path?: string;
   headers: Record<string, string>;
   rawBody: string;
+  rawBodyBase64?: string;
   timeoutMs?: number;
 }
 
@@ -141,7 +142,7 @@ export async function listenCommand(portStr: string, options: ListenOptions): Pr
       const res = await fetch(destinationUrl, {
         method: event.method,
         headers: forwardHeaders,
-        body: event.rawBody,
+        body: event.rawBodyBase64 ? Buffer.from(event.rawBodyBase64, 'base64') : event.rawBody,
       });
 
       const durationMs = Date.now() - startTime;

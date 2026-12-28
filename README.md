@@ -9,17 +9,17 @@ HookPilot is a self-hostable webhook gateway and inspection dashboard. It captur
 
 ---
 
-## 🖥️ Live Event Inspector
+## 🖥️ Live Demo
 
-Incoming webhooks appear in the Event Inspector with signature verification status, per-destination filter results, attempt timelines, formatted JSON payload inspection, duplicate-arrival counters, and single/bulk replay.
+| | |
+| :--- | :--- |
+| **Web app** | https://hook-pilot-inky.vercel.app |
+| **API** | `https://hookpilot-api-bfj0.onrender.com` |
+| **Demo login** | `demo@hookpilot.dev` / `Password123!` (read-only `viewer` role) |
 
-<!-- TODO: Add real dashboard screenshots and a walkthrough GIF under docs/images/ -->
-> **Screenshots & Demo GIF (`docs/images/`) — TODO**: Add real Event Inspector, Destination Fan-Out, and CLI Tunnel screenshots plus a short demo GIF in `docs/images/`.
+The demo runs on free-tier hosting: the API sleeps when idle and takes about a minute to wake. If `/health` returns **503 "Service Suspended"**, the hosted API is offline; run the project locally with the Quickstart below.
 
-> **Live Demo (Demo-Only Deployment)**:
-> * **Web App**: [https://hook-pilot-inky.vercel.app](https://hook-pilot-inky.vercel.app) *(hosted on Vercel + Render free tier; **first load can take about a minute** if the API service is waking from sleep)*
-> * **API Base**: `https://hookpilot-api-bfj0.onrender.com`
-> * **Demo-Only Account**: `demo@hookpilot.dev` / `Password123!` *(read-only `viewer` role on the demo workspace; demo ingest endpoints are rate-limited to 30 req/min)*
+The **Event Inspector** shows incoming webhooks live, with signature status, per-destination filter results, attempt timelines, payload inspection, duplicate counters and single or bulk replay.
 
 ---
 
@@ -53,7 +53,7 @@ flowchart TD
 * **Deduplication Window & Explicit Idempotency**: Supports `Idempotency-Key`, `X-GitHub-Delivery`, `Stripe-Signature` + `body.id`, and `Webhook-Id`, plus a configurable Redis duplicate window with duplicate counters on the original event.
 * **Distributed Circuit Breaking**: Rolling-window failure tracking in Redis opens after consecutive downstream 5xx/timeout errors to avoid hammering degraded receivers.
 * **Localhost Developer CLI Tunnel**: Bidirectional Socket.IO tunnel (`hookpilot listen 3000 --endpoint <slug>`) forwards webhooks to local development servers without opening firewall ports.
-* **SSRF Defense & Strict Origin Checks**: Pre-flight DNS resolution blocks loopback, private RFC 1918, and cloud metadata (`169.254.169.254`) ranges with pinned IP agents; cookie auth routes strictly require allowlisted `Origin` headers.
+* **SSRF Defense & Strict Origin Checks**: Destination addresses are checked when resolved at connect time, blocking loopback, private, link-local, cloud metadata (`169.254.169.254`) and IPv4-mapped ranges; redirects are not followed; cookie auth routes strictly require allowlisted `Origin` headers.
 * **Observability**: Prometheus metrics (`/metrics`, bearer-token protected in production), p50/p95/p99 latency tracking, and provisioned Grafana dashboards (`infra/grafana/`).
 
 ---
@@ -65,7 +65,7 @@ flowchart TD
 | **Ingestion & API** | Node.js 22, TypeScript ESM, Express, Helmet, CORS | Asynchronous I/O with strict type safety and stream control |
 | **Realtime Gateway** | Socket.IO, `@socket.io/redis-adapter` | Horizontally scalable WebSocket updates across instances |
 | **Job Queue & Cache**| Redis 7.2, BullMQ, ioredis, Lua Scripting | Atomic sliding-window rate limits and persistent job queues |
-| **Primary Database** | MongoDB 7.0, Mongoose | Polymorphic payload storage, compound indexes, TTL retention |
+| **Primary Database** | MongoDB 7.0, Mongoose | Polymorphic payload storage, compound indexes |
 | **Web Dashboard** | React 18, Vite, TanStack Query, Tailwind CSS, Zustand, Recharts | Virtualized table with Socket.IO cache updates |
 | **Developer CLI** | Node.js 22, Commander, Socket.IO Client, Chalk, Conf | Bidirectional streaming tunnel for localhost debugging |
 | **Testing & Quality**| Vitest, Playwright, k6, ESLint, Prettier, Husky | Unit/integration tests, E2E browser flows, and load scripts |
@@ -76,13 +76,14 @@ flowchart TD
 ## ⚡ Quickstart
 
 ### Prerequisites
-- **Node.js** >= 22.0.0
-- **Docker & Docker Compose**
+- **Node.js** >= 22
+- **Docker** with Docker Compose
 
 ### 1. Clone & Start Containers
 ```bash
 git clone https://github.com/Akshuu1/HookPilot.git
 cd HookPilot
+npm install          # needed for the seed script and the CLI
 
 # Boot MongoDB, Redis, API, Worker, and Web UI
 docker compose up -d
@@ -103,17 +104,21 @@ Navigate to [http://localhost:5173](http://localhost:5173) in your browser (or c
 
 ## 💻 Developer CLI Tunnel
 
-Receive webhooks sent to your HookPilot endpoint directly on your local workstation without configuring firewall ports:
+Receive webhooks sent to a HookPilot endpoint on your own machine, without opening firewall ports. The CLI is not published to npm, so build it from this repository.
+
+> The `hookpilot` package on the public npm registry is unrelated to this project. Do not run `npx hookpilot`.
 
 ```bash
-# 1. Authenticate the CLI with a workspace API key
-npx hookpilot login --key <YOUR_WORKSPACE_API_KEY>
+npm run build --workspace=hookpilot
 
-# 2. Start forwarding to your local development server on port 3000
-npx hookpilot listen 3000 --endpoint stripe-payments
+# 1. Authenticate with a workspace API key
+node packages/cli/dist/index.js login --key <YOUR_WORKSPACE_API_KEY>
+
+# 2. Forward to your development server on port 3000
+node packages/cli/dist/index.js listen 3000 --endpoint <ENDPOINT_SLUG>
 ```
 
-When webhooks arrive at `/in/stripe-payments`, HookPilot detects your active CLI session and streams the payload over the tunnel socket to `http://localhost:3000`.
+Add `--server <API_URL>` for a deployed API (default `http://localhost:4000`). While the CLI is connected, one delivery per event goes to your machine and other destinations are delivered as usual.
 
 ---
 
@@ -134,9 +139,32 @@ When webhooks arrive at `/in/stripe-payments`, HookPilot detects your active CLI
 | `POST` | `/events/:id/replay` | Member+ | Re-enqueues delivery with incremented replay count and audit log entry |
 | `POST` | `/events/bulk-replay` | Member+ | Filter-based bulk replay up to 500 events in batches of 50 |
 | `DELETE`| `/events/:id` | Admin+ | Deletes event and associated delivery attempts |
-| `GET` | `/analytics/summary` | Viewer+ | Totals, success rate, and failure clustering (cached 30s) |
+| `GET` | `/workspaces/:id/analytics` | Viewer+ | Totals, success rate, latency percentiles and failure clustering (cached 30s) |
 | `GET` | `/metrics` | Prometheus | Prometheus scrapable metrics (`ingest_requests_total`, `queue_depth`, etc.) |
 | `GET` | `/health` & `/ready` | Public | Liveness probe (`/health`) and component readiness check (`/ready`) |
+
+---
+
+## 🔒 Security
+
+* Passwords hashed with bcrypt; refresh tokens rotate and live in `httpOnly` cookies.
+* Signing secrets and custom destination headers are encrypted with AES-256-GCM, and header values are masked in delivery history.
+* Sensitive incoming headers are redacted before storage.
+* Production startup refuses example or short secrets.
+* Login and register are rate-limited per client IP.
+
+---
+
+## 🧪 Development
+
+```bash
+npm run build       # all workspaces
+npm run typecheck
+npm run lint
+npm test            # needs a Redis server on localhost:6379
+```
+
+CI runs these on every pull request to `main`, with a real Redis, and builds the Docker images.
 
 ---
 
@@ -155,6 +183,8 @@ All numbers below are from a **local laptop benchmark** executed with **k6 v2.3.
 | **p95 Latency** | **108.15 ms** | **99.02 ms** | Both runs < 300 ms script threshold |
 | **HTTP Failure Rate** | 0.00% | 0.00% | `POST /in/:slug` returning 202 |
 
+These runs predate later changes to the delivery and ingest paths.
+
 *See [Load Test Report](docs/load-test.md) and [Audit Benchmark Summary](AUDIT.md#8-ingestion-performance-benchmark--regression-analysis) for details.*
 
 ---
@@ -166,6 +196,9 @@ All numbers below are from a **local laptop benchmark** executed with **k6 v2.3.
 * **Free-tier hosting sleeps**: The public demo (`https://hook-pilot-inky.vercel.app` / `https://hookpilot-api-bfj0.onrender.com`) runs the API and delivery worker in one free-tier service that sleeps when idle, pausing retries until the next request; cold starts take roughly 1 minute, and free-tier memory/connection limits constrain sustained bursts.
 * **Local benchmarks only**: The k6 throughput and latency numbers above were measured locally on an Apple M3 laptop over loopback and do not represent hosted multi-tenant or cross-region production performance.
 * **Payload cap**: Inbound request bodies are capped at 1 MB (`HTTP 413` above limit).
+* **No redirects**: A destination that answers with a redirect is treated as a failure. Use the final URL.
+* **Accounts**: There is no email verification or password reset yet.
+* **Retention**: Events and delivery attempts are kept until deleted, so watch database size.
 
 ---
 

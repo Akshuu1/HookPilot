@@ -2,6 +2,7 @@ import mongoose, { Schema, Document, Model, model } from 'mongoose';
 import type { AlertChannelType } from '@hookpilot/shared';
 
 export interface IAlertChannel extends Document {
+  id: string;
   workspaceId: mongoose.Types.ObjectId;
   type: AlertChannelType;
   name: string;

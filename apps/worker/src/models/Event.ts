@@ -2,12 +2,14 @@ import mongoose, { Schema, model, type Document, type Types, type Model } from '
 import { EventStatuses, type EventStatus } from '@hookpilot/shared';
 
 export interface IEvent extends Document {
+  id: string;
   workspaceId: Types.ObjectId;
   endpointId: Types.ObjectId;
   receivedAt: Date;
   method: string;
   headers: Record<string, string>;
   rawBody: string;
+  rawBodyBase64?: string | null;
   bodySize: number;
   contentType?: string | null;
   sourceIp: string;
@@ -54,6 +56,10 @@ const eventSchema = new Schema<IEvent>(
       default: {},
     },
     // Not required: an empty body is a valid webhook
+    // Set only when the payload is not valid UTF-8
+    rawBodyBase64: {
+      type: String,
+    },
     rawBody: {
       type: String,
       default: '',
