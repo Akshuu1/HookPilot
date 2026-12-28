@@ -3,7 +3,7 @@
 This guide covers end-to-end deployment of HookPilot across managed cloud platforms matching the reference deployment:
 * **Frontend Web Dashboard**: [Vercel](https://vercel.com) (Hobby / free tier — e.g. `https://hook-pilot-inky.vercel.app`)
 * **API & Ingestion Service**: [Render](https://render.com) (`free` web service plan — e.g. `https://hookpilot-api-bfj0.onrender.com`), or [Railway](https://railway.app) / [Fly.io](https://fly.io)
-* **Delivery Worker Service**: [Render](https://render.com) (`starter` worker plan, since Render background workers do not have a free tier), or Railway / Fly.io
+* **Delivery Worker**: on Render it runs inside the API web service (`apps/api/Dockerfile.combined`), so it needs no paid worker; on Railway / Fly.io it can run as its own service
 * **Primary Database**: [MongoDB Atlas](https://www.mongodb.com/atlas) (M0 free cluster)
 * **Message Broker & Cache**: Render Managed Redis (`free` plan) or [Upstash Redis](https://upstash.com) (free tier)
 
@@ -26,7 +26,7 @@ flowchart TD
     API -->|"Enqueue Job & Cache"| Redis
     API -->|"Persist Event"| Mongo
 
-    Worker["HookPilot Delivery Worker\n(Node.js / BullMQ Consumer)\n[Render Starter Worker]"] -->|"Consume Delivery Jobs"| Redis
+    Worker["HookPilot Delivery Worker\n(Node.js / BullMQ Consumer)\n[Same Render Web Service]"] -->|"Consume Delivery Jobs"| Redis
     Worker -->|"Write Delivery Attempts"| Mongo
     Worker -->|"Publish Realtime Updates"| Redis
     Redis -->|"Pub/Sub to Socket Server"| API
@@ -86,9 +86,8 @@ HookPilot includes a turnkey [`render.yaml`](file:///Users/BADMSOH/HookPilot/ren
 1. In the [Render Dashboard](https://dashboard.render.com), click **New +** $\rightarrow$ **Blueprint**.
 2. Connect your GitHub repository.
 3. Render automatically provisions:
-   * `hookpilot-api` (`plan: free`): Web service running `apps/api/Dockerfile` on port `4000` (URL pattern: `https://hookpilot-api-bfj0.onrender.com`).
-   * `hookpilot-worker` (`plan: starter`): Background worker running `apps/worker/Dockerfile` (Render background workers require `starter` or higher).
-   * `hookpilot-redis` (`plan: free`): Managed Redis service wired to both via private networking.
+   * `hookpilot-api` (`plan: free`): Web service running `apps/api/Dockerfile.combined` (API and delivery worker) on port `4000` (URL pattern: `https://hookpilot-api-bfj0.onrender.com`). While the service sleeps, deliveries and retries wait until the next request wakes it.
+   * `hookpilot-redis` (`plan: free`): Managed Redis service wired to it via private networking.
 4. Supply your `MONGODB_URI`, verify `CORS_ORIGIN`, `API_PUBLIC_URL`, `FRONTEND_URL`, and `DASHBOARD_URL` match your exact Vercel/Render URLs, and let Render generate all four cryptographic secrets (`JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `COOKIE_SECRET`, `ENCRYPTION_KEY`).
 
 ### Option B: Railway

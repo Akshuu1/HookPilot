@@ -163,7 +163,7 @@ All numbers below are from a **local laptop benchmark** executed with **k6 v2.3.
 
 * **At-least-once delivery**: Crashes between HTTP dispatch and database persistence, worker restarts, or reconciler sweeps can deliver the same webhook more than once. Destination receivers should be idempotent.
 * **No ordering guarantee**: Concurrent BullMQ workers, jittered backoff retries, and per-destination circuit breakers mean webhooks are not guaranteed to arrive in strict chronological order.
-* **Free-tier hosting sleeps**: The public demo (`https://hook-pilot-inky.vercel.app` / `https://hookpilot-api-bfj0.onrender.com`) runs on free-tier hosting that sleeps when idle; cold starts take roughly 1 minute, and free-tier memory/connection limits constrain sustained bursts.
+* **Free-tier hosting sleeps**: The public demo (`https://hook-pilot-inky.vercel.app` / `https://hookpilot-api-bfj0.onrender.com`) runs the API and delivery worker in one free-tier service that sleeps when idle, pausing retries until the next request; cold starts take roughly 1 minute, and free-tier memory/connection limits constrain sustained bursts.
 * **Local benchmarks only**: The k6 throughput and latency numbers above were measured locally on an Apple M3 laptop over loopback and do not represent hosted multi-tenant or cross-region production performance.
 * **Payload cap**: Inbound request bodies are capped at 1 MB (`HTTP 413` above limit).
 
